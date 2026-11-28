@@ -93,3 +93,15 @@ class TestCimaClientErrorHandling:
         client = CimaClient()
         with pytest.raises(HTTPStatusError):
             await client.search_by_name("test")
+
+
+class TestGetCimaClientSingleton:
+    def test_singleton_returns_same_instance(self):
+        from apotheca_api import cima as cima_module
+
+        cima_module._client = None
+        first = cima_module.get_cima_client()
+        second = cima_module.get_cima_client()
+        assert first is second
+        assert isinstance(first, CimaClient)
+        cima_module._client = None

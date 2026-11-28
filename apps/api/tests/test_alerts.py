@@ -1,9 +1,11 @@
 """Integration tests for the alerts router: expiry and depletion calculation."""
 from datetime import date, datetime, timedelta, timezone
 
-from apotheca_api.cima import get_cima_client
+import respx
+from httpx import Response
+
 from apotheca_api.app import app
-from apotheca_api.models import Lot, Medication, User
+from apotheca_api.models import Lot, Medication, NotificationLog, User, Settings
 
 
 def _create_med_and_lot(db_session, user_id, quantity=10, expiry_date=None, daily_dose=None,
@@ -136,3 +138,62 @@ class TestDepletionAlerts:
         res = seeded_client.get("/api/alerts", headers=auth_headers)
         body = res.json()
         assert len(body["depletion"]) == 0
+
+
+class TestNtfyNotifications:
+    def test_expired_lot_sends_ntfy_notification(self, seeded_client, auth_headers, db_session):
+        """Expired lot with ntfy_url set → NotificationLog with status 'sent'."""
+        # Enable ntfy by setting ntfy_url
+        ntfy_row = db_session.query(Settings).filter(Settings.key == "ntfy_url").first()
+        ntfy_row.value = "https://ntfy.example.com"
+        db_session.commit()
+
+        user_id = _get_user_id(db_session)
+        expiry = datetime.now(timezone.utc) - timedelta(days=5)
+        _create_med_and_lot(db_session, user_id, quantity=5, expiry_date=expiry)
+
+        with respx.mock:
+            respx.post("https://ntfy.example.com/apotheca").mock(
+                return_value=Response(200, json={"event": "up"})
+            )
+            res = seeded_client.get("/api/alerts", headers=auth_headers)
+
+        assert res.status_code == 200
+        logs = db_session.query(NotificationLog).all()
+        assert len(logs) == 1
+        assert logs[0].status == "sent"
+        assert logs[0].notification_type == "expiry"
+        assert logs[0].lot_id is not None
+
+    def test_ntfy_disabled_when_no_url(self, seeded_client, auth_headers, db_session):
+        """When ntfy_url is empty, no notification is sent."""
+        # ntfy_url is empty by default from seed_settings
+        user_id = _get_user_id(db_session)
+        expiry = datetime.now(timezone.utc) - timedelta(days=5)
+        _create_med_and_lot(db_session, user_id, quantity=5, expiry_date=expiry)
+
+        res = seeded_client.get("/api/alerts", headers=auth_headers)
+        assert res.status_code == 200
+        logs = db_session.query(NotificationLog).all()
+        assert len(logs) == 0
+
+    def test_ntfy_failure_logs_failed_status(self, seeded_client, auth_headers, db_session):
+        """When ntfy HTTP call fails, NotificationLog has status 'failed'."""
+        from httpx import ConnectError
+
+        ntfy_row = db_session.query(Settings).filter(Settings.key == "ntfy_url").first()
+        ntfy_row.value = "https://ntfy.example.com"
+        db_session.commit()
+
+        user_id = _get_user_id(db_session)
+        expiry = datetime.now(timezone.utc) - timedelta(days=5)
+        _create_med_and_lot(db_session, user_id, quantity=5, expiry_date=expiry)
+
+        with respx.mock:
+            respx.post("https://ntfy.example.com/apotheca").mock(side_effect=ConnectError("connection refused"))
+            res = seeded_client.get("/api/alerts", headers=auth_headers)
+
+        assert res.status_code == 200
+        logs = db_session.query(NotificationLog).all()
+        assert len(logs) == 1
+        assert logs[0].status == "failed"
