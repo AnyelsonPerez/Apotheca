@@ -24,6 +24,9 @@ class Settings(BaseSettings):
     ntfy_url: str = ""
     ntfy_topic: str = "apotheca"
 
+    cima_base_url: str = "https://cima.aemps.es/cima/rest"
+    cima_timeout: float = 15.0
+
     @property
     def database_url(self) -> str:
         return f"sqlite:///{self.database_path}"

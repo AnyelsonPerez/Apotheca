@@ -5,6 +5,8 @@
 services:
   api:
     # Override: no persistent volume, ephemeral DB
+    depends_on:
+      - cima-mock
     volumes:
       # Mount e2e fixtures so the seed script can run inside the container
       - ../../e2e:/app/e2e:ro
@@ -12,8 +14,20 @@ services:
       - APOTHECA_DATABASE_PATH=/tmp/apotheca-test.db
       - APOTHECA_JWT_SECRET=e2e-test-secret-32bytes-changeme!!  # 32+ bytes
       - APOTHECA_DEBUG=true
+      # Point the backend at the mock CIMA server instead of the real AEMPS API
+      - APOTHECA_CIMA_BASE_URL=http://cima-mock:9099
 
   web:
     depends_on:
       - api
+    restart: "no"
+
+  # Lightweight CIMA mock server — serves canned medication data so E2E
+  # tests never hit the external AEMPS CIMA API.
+  cima-mock:
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/Dockerfile.cima-mock
+    ports:
+      - "9099:9099"
     restart: "no"

@@ -3,6 +3,7 @@ import jwt
 import pytest
 
 from apotheca_api.config import settings
+from apotheca_api.models import User
 from apotheca_api.security import (
     create_access_token,
     create_refresh_token,
@@ -78,3 +79,46 @@ class TestTokenTampering:
         token = create_access_token("user-1")
         with pytest.raises(Exception):
             jwt.decode(token, "wrong-secret", algorithms=[settings.jwt_algorithm])
+
+
+class TestGetCurrentUser:
+    def test_invalid_token_returns_401(self, seeded_client):
+        res = seeded_client.get("/api/inventory", headers={"Authorization": "Bearer invalid-token"})
+        assert res.status_code == 401
+        assert res.json()["detail"] == "Invalid or expired token"
+
+    def test_refresh_token_rejected_for_access(self, seeded_client, db_session):
+        """Using a refresh token instead of access token → 401 'Invalid token type'."""
+        user = db_session.query(User).filter(User.email == "test@example.com").first()
+        from apotheca_api.security import create_refresh_token
+
+        refresh_token = create_refresh_token(user.id)
+        res = seeded_client.get("/api/inventory", headers={"Authorization": f"Bearer {refresh_token}"})
+        assert res.status_code == 401
+        assert res.json()["detail"] == "Invalid token type"
+
+    def test_token_for_nonexistent_user_returns_401(self, client, db_session):
+        """Token has a valid structure but the user does not exist in the DB."""
+        token = create_access_token("nonexistent-user-id")
+        res = client.get("/api/inventory", headers={"Authorization": f"Bearer {token}"})
+        assert res.status_code == 401
+        assert res.json()["detail"] == "User not found"
+
+
+class TestGenerateTokenHash:
+    def test_generate_token_hash_is_url_safe(self):
+        from apotheca_api.deps import generate_token_hash
+
+        token_hash = generate_token_hash()
+        assert isinstance(token_hash, str)
+        assert len(token_hash) > 0
+        # URL-safe base64 only contains alphanumeric, '-', and '_'
+        for c in token_hash:
+            assert c.isalnum() or c in "-_"
+
+    def test_generate_token_hash_is_unique(self):
+        from apotheca_api.deps import generate_token_hash
+
+        h1 = generate_token_hash()
+        h2 = generate_token_hash()
+        assert h1 != h2

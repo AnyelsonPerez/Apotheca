@@ -8,10 +8,14 @@ export default defineConfig({
     },
     dedupe: ['react', 'react-dom'],
   },
+  esbuild: {
+    jsx: 'automatic',
+    jsxImportSource: 'react',
+  },
   test: {
     globals: true,
     environment: 'node',
-    setupFiles: ['./src/test/setup.ts'],
+    setupFiles: ['./src/test/setup.ts', './src/test/rn-mocks.tsx'],
     coverage: {
       provider: 'v8',
       reporter: ['lcov', 'text'],
