@@ -1,7 +1,7 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import SearchScreen from './search'
-import { render, act } from '@/test/test-utils'
+import { render, act, waitFor } from '@/test/test-utils'
 import { storage, mockFetch } from '@/test/setup'
 
 function makeQueryClient() {
@@ -26,12 +26,6 @@ function findSearchbar(root: any) {
     return props && typeof props.placeholder === 'string' && typeof props.onChangeText === 'function'
   })
   return nodes[0]
-}
-
-async function flushPromises() {
-  await act(async () => {
-    await new Promise((r) => setTimeout(r, 50))
-  })
 }
 
 const mockSearchResponse = {
@@ -96,14 +90,7 @@ describe('SearchScreen', () => {
       searchbar.props.onChangeText('ibuprofeno')
     })
 
-    // Wait for debounce (400ms) + query
-    await act(async () => {
-      await new Promise((r) => setTimeout(r, 500))
-    })
-
-    await flushPromises()
-
-    expect(queryByText('Ibuprofeno 400mg')).not.toBeNull()
+    await waitFor(() => queryByText('Ibuprofeno 400mg'))
     expect(queryByText('Paracetamol 500mg')).not.toBeNull()
   })
 
@@ -114,20 +101,14 @@ describe('SearchScreen', () => {
       json: async () => ({ inventory: [], cima: [], total_cima: 0 }),
     })
 
-    const { root, queryByText, queryByTextContaining } = renderSearch()
+    const { root, queryByTextContaining } = renderSearch()
 
     const searchbar = findSearchbar(root)
     await act(async () => {
       searchbar.props.onChangeText('xyz')
     })
 
-    await act(async () => {
-      await new Promise((r) => setTimeout(r, 500))
-    })
-
-    await flushPromises()
-
-    expect(queryByTextContaining('Sin resultados para')).not.toBeNull()
+    await waitFor(() => queryByTextContaining('Sin resultados para'))
   })
 
   it('shows error view when search fails', async () => {
@@ -145,13 +126,7 @@ describe('SearchScreen', () => {
       searchbar.props.onChangeText('ibupro')
     })
 
-    await act(async () => {
-      await new Promise((r) => setTimeout(r, 500))
-    })
-
-    await flushPromises()
-
-    expect(queryByText('Error en la búsqueda')).not.toBeNull()
+    await waitFor(() => queryByText('Error en la búsqueda'))
     expect(queryByText('Reintentar')).not.toBeNull()
   })
 
@@ -169,13 +144,7 @@ describe('SearchScreen', () => {
       searchbar.props.onChangeText('ibuprofeno')
     })
 
-    await act(async () => {
-      await new Promise((r) => setTimeout(r, 500))
-    })
-
-    await flushPromises()
-
-    expect(queryByText('Añadir al inventario')).not.toBeNull()
+    await waitFor(() => queryByText('Añadir al inventario'))
     expect(queryByText('Añadido')).not.toBeNull()
   })
 

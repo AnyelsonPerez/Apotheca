@@ -168,4 +168,29 @@ export function render(ui: ReactNode): RenderResult {
   }
 }
 
+/* ------------------------------------------------------------------ */
+/*  waitFor — deterministic async assertion helper                     */
+/* ------------------------------------------------------------------ */
+
+/** Polls `fn` until it returns a non-null value or `timeout` ms elapse.
+ *  Yields to the event loop between checks so React state updates flush.
+ *  Throws an assertion error on timeout so missing UI cannot pass silently. */
+export async function waitFor<T>(
+  fn: () => T | null,
+  options: { timeout?: number; interval?: number } = {},
+): Promise<T> {
+  const { timeout = 3000, interval = 50 } = options
+  const start = Date.now()
+  let last: T | null = null
+  while (Date.now() - start < timeout) {
+    rtrAct(() => {})
+    last = fn()
+    if (last !== null && last !== undefined) return last
+    await new Promise((r) => setTimeout(r, interval))
+  }
+  throw new Error(
+    `waitFor timed out after ${timeout}ms. Last value: ${JSON.stringify(last)}`,
+  )
+}
+
 export { TestRenderer }

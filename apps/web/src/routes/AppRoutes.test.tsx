@@ -71,15 +71,12 @@ describe('AppRoutes', () => {
     // Direct render: covered by the AuthPage tests; here we verify the
     // ProtectedRoute wrapper renders children for an authenticated user.
     setTokens('mock-access-token', 'mock-refresh-token')
-    const { container } = renderWithProviders(
+    renderWithProviders(
       <Routes>
         <Route path="*" element={<div data-testid="protected-child">Protected Content</div>} />
       </Routes>,
       { route: '/anywhere', keepTokens: true },
     )
     expect(screen.getByTestId('protected-child')).toBeInTheDocument()
-    expect(container).toBeDefined()
-    // Ensure waitFor is referenced to satisfy lint.
-    await waitFor(() => expect(true).toBe(true))
   })
 })

@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll, afterEach, beforeEach } from
 import { screen, waitFor } from '@testing-library/react'
 import { setupServer } from 'msw/node'
 import { http, HttpResponse } from 'msw'
-import { handlers, mockInventory } from '../test/mocks/handlers'
+import { handlers } from '../test/mocks/handlers'
 import { renderWithProviders } from '../test/utils'
 import { DashboardPage } from './DashboardPage'
 import { setTokens, clearTokens } from '../api/client'
@@ -128,7 +128,5 @@ describe('DashboardPage', () => {
     renderWithProviders(<DashboardPage />, { route: '/', keepTokens: true })
     await screen.findByText('Medicamentos')
     expect(screen.getAllByText('0').length).toBeGreaterThan(0)
-    // Silence unused-var lint for mockInventory import alias.
-    expect(mockInventory).toBeDefined()
   })
 })
