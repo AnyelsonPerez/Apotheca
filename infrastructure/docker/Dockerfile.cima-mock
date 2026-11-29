@@ -1,0 +1,9 @@
+FROM python:3.12-slim
+
+WORKDIR /app
+
+COPY e2e/fixtures/cima-mock-server.py ./cima-mock-server.py
+
+EXPOSE 9099
+
+CMD ["python", "cima-mock-server.py"]
