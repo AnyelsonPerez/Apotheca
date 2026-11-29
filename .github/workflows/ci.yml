@@ -204,8 +204,20 @@ jobs:
           name: coverage-mobile
           path: apps/mobile/coverage
 
+      # Install Node dependencies so that SonarQube can resolve extended
+      # tsconfig files (e.g. expo/tsconfig.base) during TypeScript analysis.
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
       - name: SonarQube Scan
-        uses: SonarSource/sonarqube-scan-action@v6
+        uses: SonarSource/sonarqube-scan-action@v8.5.1
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
