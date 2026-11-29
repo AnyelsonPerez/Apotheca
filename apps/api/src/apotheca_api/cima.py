@@ -2,8 +2,8 @@ import httpx
 
 from apotheca_api.config import settings
 
-CIMA_BASE_URL = "https://cima.aemps.es/cima/rest"
-CIMA_TIMEOUT = 15.0
+CIMA_BASE_URL = settings.cima_base_url
+CIMA_TIMEOUT = settings.cima_timeout
 
 
 class CimaClient:
