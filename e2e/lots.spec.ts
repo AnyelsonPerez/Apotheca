@@ -29,19 +29,19 @@ test.describe('Lots', () => {
     await expect(page.locator('text=Cargando')).toBeHidden({ timeout: 15_000 })
 
     // The seeded medication total and the lot badge both render 30
-    await expect(page.locator('table').getByText('30')).toBeVisible({ timeout: 15_000 })
+    await expect(page.locator('table').getByText('30').first()).toBeVisible({ timeout: 15_000 })
   })
 
   test('create a new lot for the seeded medication', async ({ page }) => {
     const dialog = await openLotDialogForSeededMed(page)
-    await dialog.getByLabel('Cantidad').fill('5')
+    await dialog.getByLabel('Cantidad').fill('55')
     await dialog.getByRole('button', { name: 'Guardar lote' }).click()
     await expect(page.getByText('Lote añadido')).toBeVisible({ timeout: 15_000 })
 
     // Clean up the lot we just created so it doesn't affect other tests
     const lotRow = page
       .locator('tr')
-      .filter({ hasText: '5' })
+      .filter({ hasText: '55' })
       .filter({ hasNotText: 'e2e-test' })
     if (await lotRow.isVisible()) {
       await lotRow.getByRole('button').last().click()

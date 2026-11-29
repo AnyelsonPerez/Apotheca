@@ -58,7 +58,7 @@ test.describe('Medications', () => {
     // Name, laboratory and total quantity are all rendered in the medication row
     await expect(page.getByText('Test Medication', { exact: true })).toBeVisible({ timeout: 15_000 })
     await expect(page.getByText('TestLab')).toBeVisible({ timeout: 15_000 })
-    await expect(page.locator('table').getByText('30')).toBeVisible({ timeout: 15_000 })
+    await expect(page.locator('table').getByText('30').first()).toBeVisible({ timeout: 15_000 })
   })
 
   test('delete a medication and verify it disappears', async ({ page }) => {

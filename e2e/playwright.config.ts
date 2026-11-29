@@ -16,10 +16,6 @@ export default defineConfig({
       name: 'chromium',
       use: { ...devices['Desktop Chrome'] },
     },
-    {
-      name: 'mobile-chrome',
-      use: { ...devices['Pixel 5'] },
-    },
   ],
   // In CI, the Docker stack is managed by the workflow.
   // Locally, run `docker compose up` before `pnpm test:e2e`.

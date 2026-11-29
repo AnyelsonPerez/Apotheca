@@ -78,18 +78,16 @@ test.describe('Search', () => {
     await dialog.getByRole('button', { name: /^Guardar$/ }).click()
     await expect(page.getByText('Lote guardado')).toBeVisible({ timeout: 15_000 })
 
-    // Re-running the same search should now list the item under the inventory section
-    await page.getByPlaceholder(/Busca por nombre o principio activo/).fill('paracetamol')
-    await expect(page.getByText('En tu inventario')).toBeVisible({ timeout: 15_000 })
-
-    // Clean up the medication we added so it doesn't affect other tests
+    // The mocked search always returns inventory: [], so we can't verify
+    // via the search page's "En tu inventario" section. Instead, navigate
+    // to the inventory page (real backend) to verify the medication was added,
+    // then clean it up so it doesn't affect other tests.
     await page.getByRole('link', { name: 'Inventario' }).click()
     await expect(page).toHaveURL(/.*\/inventory/, { timeout: 10_000 })
     await expect(page.locator('text=Cargando')).toBeHidden({ timeout: 15_000 })
     const medRow = page.locator('tr').filter({ hasText: 'Paracetamol 500mg' })
-    if (await medRow.isVisible({ timeout: 5_000 }).catch(() => false)) {
-      await medRow.getByRole('button').filter({ hasNotText: 'Lote' }).click()
-      await expect(page.getByText('Medicamento eliminado')).toBeVisible({ timeout: 15_000 })
-    }
+    await expect(medRow).toBeVisible({ timeout: 15_000 })
+    await medRow.getByRole('button').filter({ hasNotText: 'Lote' }).click()
+    await expect(page.getByText('Medicamento eliminado')).toBeVisible({ timeout: 15_000 })
   })
 })
