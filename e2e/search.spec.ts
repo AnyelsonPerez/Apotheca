@@ -4,10 +4,10 @@ const mockCimaSearchResponse = {
   inventory: [],
   cima: [
     {
-      nregistro: '789012',
+      nregistro: '789013',
       nombre: 'Paracetamol 500mg',
       pactivos: 'Paracetamol',
-      labtitular: 'Lab C',
+      labtitular: 'Lab D',
       dosis: '500 mg',
       cpresc: 'Sin Receta',
       comerc: true,
