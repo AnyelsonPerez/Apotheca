@@ -41,12 +41,14 @@ class TestSeedSettings:
         seed_settings(session)
 
         row = session.query(Settings).filter(Settings.key == "expiry_warning_days").first()
+        assert row is not None
         row.value = "999"
         session.commit()
 
         seed_settings(session)
 
         row = session.query(Settings).filter(Settings.key == "expiry_warning_days").first()
+        assert row is not None
         assert row.value == "999"
 
         session.close()

@@ -17,7 +17,7 @@ describe('useDebounce', () => {
   })
 
   it('returns the debounced value after the delay', () => {
-    const { result, rerender } = renderHook(({ value, delay }) => useDebounce(value, delay), {
+    const { result, rerender } = renderHook((props: any) => useDebounce(props.value, props.delay), {
       initialProps: { value: 'hello', delay: 400 },
     })
 
@@ -32,7 +32,7 @@ describe('useDebounce', () => {
   })
 
   it('does not update when the value changes before the delay elapses', () => {
-    const { result, rerender } = renderHook(({ value }) => useDebounce(value, 400), {
+    const { result, rerender } = renderHook((props: any) => useDebounce(props.value, 400), {
       initialProps: { value: 'a' },
     })
 
@@ -58,7 +58,7 @@ describe('useDebounce', () => {
   })
 
   it('uses the default delay of 400ms when not specified', () => {
-    const { result, rerender } = renderHook(({ value }) => useDebounce(value), {
+    const { result, rerender } = renderHook((props: any) => useDebounce(props.value), {
       initialProps: { value: 'first' },
     })
 

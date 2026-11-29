@@ -22,7 +22,7 @@ describe('ToastSnackbar', () => {
     const toast: Toast = { message: 'Hello', type: 'info' }
     const { root } = render(<ToastSnackbar toast={toast} onDismiss={onDismiss} />)
     // Find the Snackbar element and simulate onDismiss
-    const snackbars = root.root.findAll((node) => {
+    const snackbars = root.root.findAll((node: any) => {
       const props = (node as any).props
       return props && typeof props.onDismiss === 'function' && props.visible === true
     })

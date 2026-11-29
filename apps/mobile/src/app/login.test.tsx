@@ -41,12 +41,12 @@ describe('LoginScreen', () => {
     expect(queryByText('Inicia sesión')).not.toBeNull()
     expect(queryByText('Entrar')).not.toBeNull()
     // Email and Password inputs exist
-    const emailInput = root.root.findAll((node) => {
+    const emailInput = root.root.findAll((node: any) => {
       const props = (node as any).props
       return props && props.label === 'Email'
     })
     expect(emailInput.length).toBe(1)
-    const pwdInput = root.root.findAll((node) => {
+    const pwdInput = root.root.findAll((node: any) => {
       const props = (node as any).props
       return props && props.label === 'Contraseña'
     })
@@ -55,7 +55,7 @@ describe('LoginScreen', () => {
 
   it('disables the submit button when email and password are empty', () => {
     const { root } = renderLogin()
-    const submitBtn = root.root.findAll((node) => {
+    const submitBtn = root.root.findAll((node: any) => {
       const props = (node as any).props
       return props && props.children === 'Entrar' && props.disabled !== undefined
     })
@@ -66,11 +66,11 @@ describe('LoginScreen', () => {
   it('enables submit when email and password are valid', async () => {
     const { root } = renderLogin()
 
-    const emailInput = root.root.findAll((node) => {
+    const emailInput = root.root.findAll((node: any) => {
       const props = (node as any).props
       return props && props.label === 'Email'
     })
-    const pwdInput = root.root.findAll((node) => {
+    const pwdInput = root.root.findAll((node: any) => {
       const props = (node as any).props
       return props && props.label === 'Contraseña'
     })
@@ -82,7 +82,7 @@ describe('LoginScreen', () => {
       ;(pwdInput[0] as any).props.onChangeText('password123')
     })
 
-    const submitBtn = root.root.findAll((node) => {
+    const submitBtn = root.root.findAll((node: any) => {
       const props = (node as any).props
       return props && props.children === 'Entrar' && props.disabled !== undefined
     })
@@ -99,11 +99,11 @@ describe('LoginScreen', () => {
 
     const { root, queryByText } = renderLogin()
 
-    const emailInput = root.root.findAll((node) => {
+    const emailInput = root.root.findAll((node: any) => {
       const props = (node as any).props
       return props && props.label === 'Email'
     })
-    const pwdInput = root.root.findAll((node) => {
+    const pwdInput = root.root.findAll((node: any) => {
       const props = (node as any).props
       return props && props.label === 'Contraseña'
     })
@@ -115,7 +115,7 @@ describe('LoginScreen', () => {
       ;(pwdInput[0] as any).props.onChangeText('password123')
     })
 
-    const submitBtn = root.root.findAll((node) => {
+    const submitBtn = root.root.findAll((node: any) => {
       const props = (node as any).props
       return props && props.children === 'Entrar' && typeof props.onPress === 'function'
     })
@@ -147,11 +147,11 @@ describe('LoginScreen', () => {
 
     const { root } = renderLogin()
 
-    const emailInput = root.root.findAll((node) => {
+    const emailInput = root.root.findAll((node: any) => {
       const props = (node as any).props
       return props && props.label === 'Email'
     })
-    const pwdInput = root.root.findAll((node) => {
+    const pwdInput = root.root.findAll((node: any) => {
       const props = (node as any).props
       return props && props.label === 'Contraseña'
     })
@@ -163,7 +163,7 @@ describe('LoginScreen', () => {
       ;(pwdInput[0] as any).props.onChangeText('password123')
     })
 
-    const submitBtn = root.root.findAll((node) => {
+    const submitBtn = root.root.findAll((node: any) => {
       const props = (node as any).props
       return props && props.children === 'Entrar' && typeof props.onPress === 'function'
     })
@@ -191,7 +191,7 @@ describe('LoginScreen', () => {
     const { queryByText, root } = renderLogin()
 
     // Click "Regístrate" link
-    const registerLink = root.root.findAll((node) => {
+    const registerLink = root.root.findAll((node: any) => {
       const props = (node as any).props
       return props && typeof props.onPress === 'function' &&
         props.children === '¿No tienes cuenta? Regístrate'
@@ -205,7 +205,7 @@ describe('LoginScreen', () => {
     expect(queryByText('Crea tu cuenta')).not.toBeNull()
     expect(queryByText('Crear cuenta')).not.toBeNull()
     // Name input should appear in register mode
-    const nameInput = root.root.findAll((node) => {
+    const nameInput = root.root.findAll((node: any) => {
       const props = (node as any).props
       return props && props.label === 'Nombre'
     })

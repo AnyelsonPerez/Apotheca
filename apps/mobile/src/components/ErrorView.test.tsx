@@ -26,10 +26,8 @@ describe('ErrorView', () => {
   it('calls the onRetry handler when the retry button is pressed', () => {
     const onRetry = vi.fn()
     const { root } = render(<ErrorView onRetry={onRetry} />)
-    // Find the Button element and simulate onPress
-    const buttons = root.root.findAllByType('Button')
     // Our mock Button is a function component, so findByProps with onPress
-    const retryBtn = root.root.findAll((node) => {
+    const retryBtn = root.root.findAll((node: any) => {
       const props = (node as any).props
       return props && typeof props.onPress === 'function' && props.children === 'Reintentar'
     })

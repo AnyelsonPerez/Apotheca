@@ -77,7 +77,7 @@ describe('InventoryScreen', () => {
     mockFetch.mockReturnValue(new Promise(() => {})) // never resolves
     const { root } = renderInventory()
     // The root View wraps a FlatList; find it by checking for data + renderItem props
-    const flatLists = root.root.findAll((node) => {
+    const flatLists = root.root.findAll((node: any) => {
       const props = (node as any).props
       return props && Array.isArray(props.data) && typeof props.renderItem === 'function' && 'refreshing' in props
     })

@@ -40,7 +40,7 @@ describe('AddLotModal', () => {
     expect(queryByText('Añadir lote')).not.toBeNull()
     expect(queryByText('Paracetamol')).not.toBeNull()
     // "Cantidad" is a TextInput label prop, check it exists in the tree
-    const quantityInput = root.root.findAll((node) => {
+    const quantityInput = root.root.findAll((node: any) => {
       const props = (node as any).props
       return props && props.label === 'Cantidad'
     })
@@ -63,7 +63,7 @@ describe('AddLotModal', () => {
 
   it('disables save button when quantity is empty', () => {
     const { root } = renderModal()
-    const guardarBtn = root.root.findAll((node) => {
+    const guardarBtn = root.root.findAll((node: any) => {
       const props = (node as any).props
       return props && props.children === 'Guardar' && props.disabled !== undefined
     })
@@ -74,7 +74,7 @@ describe('AddLotModal', () => {
   it('calls onClose when Cancelar button is pressed', () => {
     const onClose = vi.fn()
     const { root } = renderModal({ onClose })
-    const cancelarBtn = root.root.findAll((node) => {
+    const cancelarBtn = root.root.findAll((node: any) => {
       const props = (node as any).props
       return props && props.children === 'Cancelar' && typeof props.onPress === 'function'
     })
@@ -104,7 +104,7 @@ describe('AddLotModal', () => {
     )
 
     // Find the quantity TextInput and set its value
-    const quantityInput = root.root.findAll((node) => {
+    const quantityInput = root.root.findAll((node: any) => {
       const props = (node as any).props
       return props && props.label === 'Cantidad' && typeof props.onChangeText === 'function'
     })
@@ -115,7 +115,7 @@ describe('AddLotModal', () => {
     })
 
     // Find and press the Guardar button (now enabled since quantity > 0)
-    const guardarBtn = root.root.findAll((node) => {
+    const guardarBtn = root.root.findAll((node: any) => {
       const props = (node as any).props
       return props && props.children === 'Guardar' && typeof props.onPress === 'function'
     })
@@ -161,7 +161,7 @@ describe('AddLotModal', () => {
       </Wrapper>
     )
 
-    const quantityInput = root.root.findAll((node) => {
+    const quantityInput = root.root.findAll((node: any) => {
       const props = (node as any).props
       return props && props.label === 'Cantidad' && typeof props.onChangeText === 'function'
     })
@@ -170,7 +170,7 @@ describe('AddLotModal', () => {
       ;(quantityInput[0] as any).props.onChangeText('5')
     })
 
-    const guardarBtn = root.root.findAll((node) => {
+    const guardarBtn = root.root.findAll((node: any) => {
       const props = (node as any).props
       return props && props.children === 'Guardar' && typeof props.onPress === 'function'
     })

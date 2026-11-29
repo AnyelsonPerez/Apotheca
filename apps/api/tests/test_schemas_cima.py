@@ -49,11 +49,11 @@ class TestCimaSearchResult:
 
     def test_missing_nregistro_raises(self):
         with pytest.raises(ValidationError):
-            CimaSearchResult(nombre="Test")
+            CimaSearchResult(nombre="Test")  # type: ignore[reportCallIssue]
 
     def test_missing_nombre_raises(self):
         with pytest.raises(ValidationError):
-            CimaSearchResult(nregistro="12345")
+            CimaSearchResult(nregistro="12345")  # type: ignore[reportCallIssue]
 
 
 class TestCimaSearchResponse:
@@ -72,6 +72,7 @@ class TestCimaSearchResponse:
             pagina=1,
             tamPagina=25,
         )
+        assert response.resultados is not None
         assert len(response.resultados) == 1
         assert response.totalResultados == 1
 
@@ -138,19 +139,21 @@ class TestCimaMedicationDetail:
             docs=["doc1.pdf"],
             fotos=["foto1.jpg"],
         )
+        assert detail.presentaciones is not None
         assert len(detail.presentaciones) == 1
         assert detail.presentaciones[0].cn == "679489"
+        assert detail.principiosActivos is not None
         assert len(detail.principiosActivos) == 1
         assert detail.docs == ["doc1.pdf"]
         assert detail.fotos == ["foto1.jpg"]
 
     def test_missing_nregistro_raises(self):
         with pytest.raises(ValidationError):
-            CimaMedicationDetail(nombre="Test")
+            CimaMedicationDetail(nombre="Test")  # type: ignore[reportCallIssue]
 
     def test_missing_nombre_raises(self):
         with pytest.raises(ValidationError):
-            CimaMedicationDetail(nregistro="12345")
+            CimaMedicationDetail(nregistro="12345")  # type: ignore[reportCallIssue]
 
 
 class TestCimaMedicationSummary:
@@ -184,8 +187,8 @@ class TestCimaMedicationSummary:
 
     def test_missing_nregistro_raises(self):
         with pytest.raises(ValidationError):
-            CimaMedicationSummary(nombre="Test")
+            CimaMedicationSummary(nombre="Test")  # type: ignore[reportCallIssue]
 
     def test_missing_nombre_raises(self):
         with pytest.raises(ValidationError):
-            CimaMedicationSummary(nregistro="12345")
+            CimaMedicationSummary(nregistro="12345")  # type: ignore[reportCallIssue]
