@@ -1,4 +1,6 @@
 """Unit tests for the Settings configuration class and CIMA defaults."""
+from pathlib import Path
+
 from apotheca_api.config import Settings
 
 
@@ -24,6 +26,6 @@ class TestCimaSettings:
 
 class TestDatabaseUrl:
     def test_database_url_uses_path(self):
-        s = Settings(database_path="data/test.db")
+        s = Settings(database_path=Path("data/test.db"))
         assert s.database_url.endswith("test.db")
         assert "sqlite:///" in s.database_url
