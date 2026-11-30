@@ -101,30 +101,45 @@ def refresh_token(payload: RefreshRequest, db: Session = Depends(get_db)):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
 
     token_hash_value = hash_token(payload.refresh_token)
-    stored = db.query(RefreshToken).filter(RefreshToken.token_hash == token_hash_value).first()
     now = datetime.now(timezone.utc)
 
-    if not stored or stored.user_id != user.id:
+    # Atomically claim the token: only one concurrent request can flip used_at.
+    claimed = (
+        db.query(RefreshToken)
+        .filter(
+            RefreshToken.token_hash == token_hash_value,
+            RefreshToken.user_id == user.id,
+            RefreshToken.used_at.is_(None),
+            RefreshToken.revoked_at.is_(None),
+        )
+        .update({RefreshToken.used_at: now}, synchronize_session=False)
+    )
+    db.commit()
+
+    if claimed == 0:
+        # A failed claim is a replay only when an unused token was already
+        # consumed. Unknown, revoked and expired tokens just fail the request.
+        stored = db.query(RefreshToken).filter(RefreshToken.token_hash == token_hash_value).first()
+        if (
+            stored is not None
+            and stored.user_id == user.id
+            and stored.used_at is not None
+            and stored.revoked_at is None
+        ):
+            db.query(RefreshToken).filter(
+                RefreshToken.user_id == user.id,
+                RefreshToken.revoked_at.is_(None),
+            ).update({RefreshToken.revoked_at: now}, synchronize_session=False)
+            db.commit()
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired refresh token")
 
-    if stored.revoked_at is not None:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired refresh token")
-
+    stored = db.query(RefreshToken).filter(RefreshToken.token_hash == token_hash_value).first()
     expires_at = stored.expires_at
     if expires_at.tzinfo is None:
         expires_at = expires_at.replace(tzinfo=timezone.utc)
     if expires_at <= now:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired refresh token")
 
-    if stored.used_at is not None:
-        db.query(RefreshToken).filter(
-            RefreshToken.user_id == user.id,
-            RefreshToken.revoked_at.is_(None),
-        ).update({RefreshToken.revoked_at: now}, synchronize_session=False)
-        db.commit()
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired refresh token")
-
-    stored.used_at = now
     access = create_access_token(user.id, extra={"email": user.email, "admin": user.is_admin})
     new_refresh = _issue_refresh_token(db, user)
     db.commit()
@@ -194,7 +209,10 @@ def confirm_password_reset(payload: PasswordResetConfirm, db: Session = Depends(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="User not found")
 
     user.password_hash = hash_password(payload.new_password)
-    matching.used_at = now
+    db.query(PasswordResetToken).filter(
+        PasswordResetToken.user_id == matching.user_id,
+        PasswordResetToken.used_at.is_(None),
+    ).update({PasswordResetToken.used_at: now}, synchronize_session=False)
     db.commit()
 
     _log_action(db, user.id, "password_reset_confirm", "user", user.id)

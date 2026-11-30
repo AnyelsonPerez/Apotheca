@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 
 from apotheca_api.config import settings
 from apotheca_api.models import AuditLog, PasswordResetToken, RefreshToken, User
-from apotheca_api.security import decode_token, hash_password, hash_token
+from apotheca_api.security import create_refresh_token, decode_token, hash_password, hash_token
 
 
 class TestRegister:
@@ -180,6 +180,56 @@ class TestRefresh:
         post_revoke = seeded_client.post("/api/auth/refresh", json={"refresh_token": rotated_refresh})
         assert post_revoke.status_code == 401
 
+    def test_reused_refresh_token_revokes_replacement(self, seeded_client, db_session):
+        login_res = seeded_client.post("/api/auth/login", json={
+            "email": "test@example.com",
+            "password": "testpassword123",
+        })
+        original = login_res.json()["refresh_token"]
+
+        rotated = seeded_client.post("/api/auth/refresh", json={"refresh_token": original})
+        assert rotated.status_code == 200
+        replacement = rotated.json()["refresh_token"]
+
+        reuse = seeded_client.post("/api/auth/refresh", json={"refresh_token": original})
+        assert reuse.status_code == 401
+        assert reuse.json()["detail"] == "Invalid or expired refresh token"
+
+        replacement_row = (
+            db_session.query(RefreshToken)
+            .filter(RefreshToken.token_hash == hash_token(replacement))
+            .first()
+        )
+        assert replacement_row is not None
+        assert replacement_row.revoked_at is not None
+
+        post_revoke = seeded_client.post("/api/auth/refresh", json={"refresh_token": replacement})
+        assert post_revoke.status_code == 401
+        assert post_revoke.json()["detail"] == "Invalid or expired refresh token"
+
+    def test_refresh_unknown_token_does_not_revoke_family(self, seeded_client, db_session):
+        login_res = seeded_client.post("/api/auth/login", json={
+            "email": "test@example.com",
+            "password": "testpassword123",
+        })
+        outstanding = login_res.json()["refresh_token"]
+        user = db_session.query(User).filter(User.email == "test@example.com").first()
+        unknown = create_refresh_token(user.id)
+
+        res = seeded_client.post("/api/auth/refresh", json={"refresh_token": unknown})
+        assert res.status_code == 401
+        assert res.json()["detail"] == "Invalid or expired refresh token"
+
+        outstanding_row = (
+            db_session.query(RefreshToken)
+            .filter(RefreshToken.token_hash == hash_token(outstanding))
+            .first()
+        )
+        assert outstanding_row is not None
+        assert outstanding_row.revoked_at is None
+
+        still_valid = seeded_client.post("/api/auth/refresh", json={"refresh_token": outstanding})
+        assert still_valid.status_code == 200
 
 class TestPasswordReset:
     def test_request_reset_for_existing_user_hides_dev_token_by_default(self, seeded_client):
@@ -255,14 +305,45 @@ class TestPasswordReset:
         })
         assert login_res.status_code == 200
 
-        # Extra token should remain unused (lookup-based confirm should not consume it)
+        # Confirming one reset link consumes every outstanding link for the user.
         extra_row = (
             db_session.query(PasswordResetToken)
             .filter(PasswordResetToken.token_lookup_hash == hash_token(raw_extra))
             .first()
         )
         assert extra_row is not None
-        assert extra_row.used_at is None
+        assert extra_row.used_at is not None
+
+        second_confirm = seeded_client.post("/api/auth/password-reset/confirm", json={
+            "token": raw_extra,
+            "new_password": "anotherpassword123",
+        })
+        assert second_confirm.status_code == 400
+        assert second_confirm.json()["detail"] == "Invalid or expired token"
+
+    def test_confirming_one_reset_token_invalidates_other_outstanding_tokens(self, seeded_client, monkeypatch):
+        monkeypatch.setattr(settings, "debug", True)
+        first = seeded_client.post("/api/auth/password-reset", json={"email": "test@example.com"}).json()["dev_token"]
+        second = seeded_client.post("/api/auth/password-reset", json={"email": "test@example.com"}).json()["dev_token"]
+        assert first != second
+
+        confirm = seeded_client.post("/api/auth/password-reset/confirm", json={
+            "token": first,
+            "new_password": "newpassword123",
+        })
+        assert confirm.status_code == 200
+
+        reused = seeded_client.post("/api/auth/password-reset/confirm", json={
+            "token": second,
+            "new_password": "otherpassword123",
+        })
+        assert reused.status_code == 400
+        assert reused.json()["detail"] == "Invalid or expired token"
+
+        assert seeded_client.post("/api/auth/login", json={
+            "email": "test@example.com",
+            "password": "newpassword123",
+        }).status_code == 200
 
     def test_confirm_reset_with_invalid_token(self, seeded_client):
         res = seeded_client.post("/api/auth/password-reset/confirm", json={
