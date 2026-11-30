@@ -1,6 +1,5 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { Text } from 'react-native'
 import LoginScreen from './login'
 import { render, act } from '@/test/test-utils'
 import { storage, mockFetch } from '@/test/setup'

@@ -179,7 +179,7 @@ export const handlers = [
     return HttpResponse.json(created, { status: 201 })
   }),
 
-  http.delete(`${API_URL}/inventory/medications/:id`, ({ params }) => {
+  http.delete(`${API_URL}/inventory/medications/:id`, () => {
     return new HttpResponse(null, { status: 204 })
   }),
 

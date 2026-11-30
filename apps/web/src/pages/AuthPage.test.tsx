@@ -5,7 +5,7 @@ import { setupServer } from 'msw/node'
 import { handlers } from '../test/mocks/handlers'
 import { renderWithProviders } from '../test/utils'
 import { AuthPage } from './AuthPage'
-import { clearTokens, setTokens, getAccessToken } from '../api/client'
+import { clearTokens, getAccessToken } from '../api/client'
 
 const server = setupServer(...handlers)
 
