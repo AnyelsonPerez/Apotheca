@@ -2,7 +2,10 @@
 
 CIMA HTTP calls are mocked via patch_cima fixture — no real network calls.
 """
-from apotheca_api.models import ActiveIngredient, Lot, Medication, Presentation
+from datetime import date, timedelta
+
+from apotheca_api.models import ActiveIngredient, Lot, Medication, Presentation, User
+from apotheca_api.security import create_access_token, hash_password
 
 
 class TestMedicationCRUD:
@@ -62,6 +65,36 @@ def _create_medication(seeded_client, patch_cima, auth_headers):
     return res.json()["id"]
 
 
+def _create_extra_medication(db_session, code="54321"):
+    """Add another catalog row directly (the CIMA mock has a single record)."""
+    template = db_session.query(Medication).first()
+    med = Medication(
+        national_code=code,
+        name="Segundo Medicamento",
+        prescription=False,
+        active_ingredient_id=template.active_ingredient_id,
+        presentation_id=template.presentation_id,
+    )
+    db_session.add(med)
+    db_session.commit()
+    db_session.refresh(med)
+    return med.id
+
+
+def _create_other_user(db_session):
+    """Return (user, auth headers) for a second authenticated user."""
+    user = User(
+        email="other@example.com",
+        name="Other User",
+        password_hash=hash_password("otherpassword123"),
+    )
+    db_session.add(user)
+    db_session.commit()
+    db_session.refresh(user)
+    token = create_access_token(user.id, extra={"email": user.email, "admin": user.is_admin})
+    return user, {"Authorization": f"Bearer {token}"}
+
+
 class TestLots:
     def test_create_lot(self, seeded_client, db_session, patch_cima, auth_headers):
         med_id = _create_medication(seeded_client, patch_cima, auth_headers)
@@ -95,6 +128,48 @@ class TestLots:
         res = seeded_client.get("/api/inventory/lots", headers=auth_headers)
         assert res.status_code == 200
         assert len(res.json()) == 2
+
+    def test_list_lots_only_returns_current_user(self, seeded_client, db_session, patch_cima, auth_headers):
+        med_id = _create_medication(seeded_client, patch_cima, auth_headers)
+        seeded_client.post(
+            "/api/inventory/lots", json={"medication_id": med_id, "quantity": 10}, headers=auth_headers
+        )
+        other_user, other_headers = _create_other_user(db_session)
+        db_session.add(Lot(medication_id=med_id, user_id=other_user.id, quantity=999))
+        db_session.commit()
+
+        own = seeded_client.get("/api/inventory/lots", headers=auth_headers)
+        assert own.status_code == 200
+        assert len(own.json()) == 1
+        assert all(lot["user_id"] != other_user.id for lot in own.json())
+
+        other = seeded_client.get("/api/inventory/lots", headers=other_headers)
+        assert other.status_code == 200
+        assert [lot["quantity"] for lot in other.json()] == [999]
+
+    def test_list_lots_pagination(self, seeded_client, db_session, patch_cima, auth_headers):
+        med_id = _create_medication(seeded_client, patch_cima, auth_headers)
+        for quantity in (10, 20, 30):
+            seeded_client.post(
+                "/api/inventory/lots",
+                json={"medication_id": med_id, "quantity": quantity},
+                headers=auth_headers,
+            )
+
+        all_ids = {lot["id"] for lot in seeded_client.get("/api/inventory/lots", headers=auth_headers).json()}
+        assert len(all_ids) == 3
+
+        first = seeded_client.get("/api/inventory/lots?limit=2", headers=auth_headers)
+        second = seeded_client.get("/api/inventory/lots?limit=2&offset=2", headers=auth_headers)
+        assert first.status_code == 200 and second.status_code == 200
+        assert len(first.json()) == 2
+        assert len(second.json()) == 1
+        assert {lot["id"] for lot in first.json()} | {lot["id"] for lot in second.json()} == all_ids
+        assert seeded_client.get("/api/inventory/lots?offset=3", headers=auth_headers).json() == []
+
+    def test_list_lots_pagination_validation(self, seeded_client, auth_headers):
+        assert seeded_client.get("/api/inventory/lots?limit=0", headers=auth_headers).status_code == 422
+        assert seeded_client.get("/api/inventory/lots?offset=-1", headers=auth_headers).status_code == 422
 
     def test_update_lot(self, seeded_client, db_session, patch_cima, auth_headers):
         med_id = _create_medication(seeded_client, patch_cima, auth_headers)
@@ -145,6 +220,82 @@ class TestInventory:
         assert body[0]["total_quantity"] == 30
         assert len(body[0]["lots"]) == 2
 
+    def test_get_inventory_preserves_response_fields(self, seeded_client, db_session, patch_cima, auth_headers):
+        med_id = _create_medication(seeded_client, patch_cima, auth_headers)
+        seeded_client.post(
+            "/api/inventory/lots",
+            json={
+                "medication_id": med_id,
+                "quantity": 10,
+                "daily_dose": 2.0,
+                "dose_start_date": (date.today() - timedelta(days=1)).isoformat(),
+            },
+            headers=auth_headers,
+        )
+
+        body = seeded_client.get("/api/inventory", headers=auth_headers).json()
+        assert len(body) == 1
+        item = body[0]
+        assert item["id"] == med_id
+        assert item["active_ingredient_name"] == "Ibuprofeno"
+        assert item["presentation_name"] == "Comprimido"
+        assert item["total_quantity"] == 10
+        assert item["lots"][0]["effective_quantity"] == 8.0
+
+    def test_get_inventory_only_returns_current_user(self, seeded_client, db_session, patch_cima, auth_headers):
+        med_id = _create_medication(seeded_client, patch_cima, auth_headers)
+        seeded_client.post(
+            "/api/inventory/lots", json={"medication_id": med_id, "quantity": 10}, headers=auth_headers
+        )
+        seeded_client.post(
+            "/api/inventory/lots", json={"medication_id": med_id, "quantity": 20}, headers=auth_headers
+        )
+        other_user, other_headers = _create_other_user(db_session)
+        db_session.add(Lot(medication_id=med_id, user_id=other_user.id, quantity=999))
+        db_session.commit()
+
+        own = seeded_client.get("/api/inventory", headers=auth_headers).json()
+        assert len(own) == 1
+        assert own[0]["total_quantity"] == 30
+        assert len(own[0]["lots"]) == 2
+
+        other = seeded_client.get("/api/inventory", headers=other_headers).json()
+        assert len(other) == 1
+        assert other[0]["total_quantity"] == 999
+        assert [lot["quantity"] for lot in other[0]["lots"]] == [999]
+
+    def test_get_inventory_pagination(self, seeded_client, db_session, patch_cima, auth_headers):
+        first_med = _create_medication(seeded_client, patch_cima, auth_headers)
+        seeded_client.post(
+            "/api/inventory/lots",
+            json={"medication_id": first_med, "quantity": 10},
+            headers=auth_headers,
+        )
+        second_med = _create_extra_medication(db_session)
+        seeded_client.post(
+            "/api/inventory/lots",
+            json={"medication_id": second_med, "quantity": 25},
+            headers=auth_headers,
+        )
+
+        all_ids = {item["id"] for item in seeded_client.get("/api/inventory", headers=auth_headers).json()}
+        assert all_ids == {first_med, second_med}
+
+        page = seeded_client.get("/api/inventory?limit=1", headers=auth_headers)
+        assert page.status_code == 200 and len(page.json()) == 1
+        page_id = page.json()[0]["id"]
+        assert page_id in all_ids
+        assert len(page.json()[0]["lots"]) == 1
+
+        next_page = seeded_client.get("/api/inventory?limit=1&offset=1", headers=auth_headers)
+        assert next_page.status_code == 200 and len(next_page.json()) == 1
+        assert next_page.json()[0]["id"] in all_ids - {page_id}
+        assert seeded_client.get("/api/inventory?offset=2", headers=auth_headers).json() == []
+
+    def test_get_inventory_pagination_validation(self, seeded_client, auth_headers):
+        assert seeded_client.get("/api/inventory?limit=0", headers=auth_headers).status_code == 422
+        assert seeded_client.get("/api/inventory?offset=-1", headers=auth_headers).status_code == 422
+
 
 class TestUnauthenticatedAccess:
     def test_inventory_requires_auth(self, client):
@@ -158,3 +309,5 @@ class TestUnauthenticatedAccess:
     def test_alerts_requires_auth(self, client):
         res = client.get("/api/alerts")
         assert res.status_code == 401
+
+
