@@ -6,6 +6,12 @@ import { apiFetch } from '@/api/client';
 import type { AlertsResponse } from '@/api/types';
 import { BrandColors } from '@/constants/theme';
 
+interface TabIconProps {
+  readonly color: ColorValue;
+  readonly size: number;
+  readonly focused: boolean;
+}
+
 function AlertBadge() {
   const { data: alerts } = useQuery({
     queryKey: ['alerts'],
@@ -21,7 +27,7 @@ function AlertBadge() {
   );
 }
 
-function HomeTabIcon({ color }: { readonly color: ColorValue }) {
+function HomeTabIcon({ color }: TabIconProps) {
   return (
     <View>
       <AlertBadge />
@@ -30,19 +36,19 @@ function HomeTabIcon({ color }: { readonly color: ColorValue }) {
   );
 }
 
-function SearchTabIcon({ color }: { readonly color: ColorValue }) {
+function SearchTabIcon({ color }: TabIconProps) {
   return <MaterialCommunityIcons name="magnify" size={24} color={color} />;
 }
 
-function ScannerTabIcon({ color }: { readonly color: ColorValue }) {
+function ScannerTabIcon({ color }: TabIconProps) {
   return <MaterialCommunityIcons name="barcode-scan" size={24} color={color} />;
 }
 
-function InventoryTabIcon({ color }: { readonly color: ColorValue }) {
+function InventoryTabIcon({ color }: TabIconProps) {
   return <MaterialCommunityIcons name="pill" size={24} color={color} />;
 }
 
-function SettingsTabIcon({ color }: { readonly color: ColorValue }) {
+function SettingsTabIcon({ color }: TabIconProps) {
   return <MaterialCommunityIcons name="cog" size={24} color={color} />;
 }
 
@@ -75,35 +81,35 @@ export default function TabLayout() {
         name="index"
         options={{
           title: 'Inicio',
-          tabBarIcon: ({ color }) => <HomeTabIcon color={color} />,
+          tabBarIcon: HomeTabIcon,
         }}
       />
       <Tabs.Screen
         name="search"
         options={{
           title: 'Buscar',
-          tabBarIcon: ({ color }) => <SearchTabIcon color={color} />,
+          tabBarIcon: SearchTabIcon,
         }}
       />
       <Tabs.Screen
         name="scanner"
         options={{
           title: 'Escanear',
-          tabBarIcon: ({ color }) => <ScannerTabIcon color={color} />,
+          tabBarIcon: ScannerTabIcon,
         }}
       />
       <Tabs.Screen
         name="inventory"
         options={{
           title: 'Inventario',
-          tabBarIcon: ({ color }) => <InventoryTabIcon color={color} />,
+          tabBarIcon: InventoryTabIcon,
         }}
       />
       <Tabs.Screen
         name="settings"
         options={{
           title: 'Ajustes',
-          tabBarIcon: ({ color }) => <SettingsTabIcon color={color} />,
+          tabBarIcon: SettingsTabIcon,
         }}
       />
     </Tabs>
