@@ -95,6 +95,7 @@ def auth_headers(seeded_client, db_session) -> dict[str, str]:
 
 @pytest.fixture
 def mock_cima_medication():
+    """OTC medication (sin receta) — mirrors real CIMA API response."""
     return {
         "nregistro": "12345",
         "nombre": "Ibuprofeno Test 400mg",
@@ -102,6 +103,23 @@ def mock_cima_medication():
         "labtitular": "TestLab SA",
         "dosis": "400 mg",
         "cpresc": "Sin Receta",
+        "receta": False,
+        "formaFarmaceuticaSimplificada": {"nombre": "Comprimido"},
+        "comerc": True,
+    }
+
+
+@pytest.fixture
+def mock_cima_medication_prescription():
+    """Prescription medication (con receta) — mirrors real CIMA API response."""
+    return {
+        "nregistro": "80699",
+        "nombre": "Diazepam Test 10mg",
+        "pactivos": "Diazepam",
+        "labtitular": "Cinfa",
+        "dosis": "10 mg",
+        "cpresc": "Medicamento Sujeto A Prescripción Médica. Psicótropos",
+        "receta": True,
         "formaFarmaceuticaSimplificada": {"nombre": "Comprimido"},
         "comerc": True,
     }
@@ -118,6 +136,7 @@ def mock_cima_search_response():
                 "labtitular": "TestLab SA",
                 "dosis": "400 mg",
                 "cpresc": "Sin Receta",
+                "receta": False,
                 "comerc": True,
             }
         ],

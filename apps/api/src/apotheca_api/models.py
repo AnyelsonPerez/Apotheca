@@ -59,6 +59,7 @@ class Medication(Base):
     laboratory: Mapped[str | None] = mapped_column(String(255), nullable=True)
     dosage: Mapped[str | None] = mapped_column(String(100), nullable=True)
     prescription: Mapped[bool] = mapped_column(default=False)
+    cpresc: Mapped[str | None] = mapped_column(String(100), nullable=True)
     CIMA_data: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     active_ingredient_id: Mapped[str] = mapped_column(ForeignKey("active_ingredients.id"), nullable=False)
