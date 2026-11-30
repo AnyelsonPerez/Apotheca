@@ -5,6 +5,7 @@ import pytest
 from sqlalchemy.orm import sessionmaker
 
 from apotheca_api import database
+from apotheca_api.config import settings
 from apotheca_api.models import Settings
 from apotheca_api.seed import DEFAULT_SETTINGS
 
@@ -35,6 +36,8 @@ class TestCORS:
 class TestLifespan:
     def test_lifespan_seeds_settings(self, db_engine, monkeypatch):
         from apotheca_api.app import lifespan, app
+
+        monkeypatch.setattr(settings, "debug", True)
 
         TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=db_engine)
         session = TestingSessionLocal()

@@ -1,7 +1,8 @@
 import json
+import logging
 
-from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy.orm import Session, selectinload
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy.orm import Session, contains_eager, joinedload
 
 from apotheca_api.cima import get_cima_client
 from apotheca_api.database import get_db
@@ -15,6 +16,8 @@ from apotheca_api.schemas_inventory import (
     MedicationCreate,
     MedicationResponse,
 )
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/inventory", tags=["inventory"], dependencies=[Depends(get_current_user)])
 
@@ -52,7 +55,8 @@ async def add_medication_from_cima(
     try:
         cima_data = await client.get_medication(payload.nregistro)
     except Exception as exc:
-        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=f"Error CIMA: {exc}")
+        logger.warning("CIMA request failed", exc_info=True)
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Error CIMA")
 
     if "error" in cima_data:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Medicamento no encontrado en CIMA")
@@ -129,8 +133,18 @@ def create_lot(
 
 
 @router.get("/lots", response_model=list[LotResponse])
-def list_lots(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    return db.query(Lot).filter(Lot.user_id == user.id).all()
+def list_lots(
+    limit: int | None = Query(None, ge=1),
+    offset: int = Query(0, ge=0),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    query = db.query(Lot).filter(Lot.user_id == user.id).order_by(Lot.created_at, Lot.id)
+    if limit is not None:
+        query = query.limit(limit)
+    if offset:
+        query = query.offset(offset)
+    return query.all()
 
 
 @router.put("/lots/{lot_id}", response_model=LotResponse)
@@ -157,20 +171,53 @@ def delete_lot(lot_id: str, db: Session = Depends(get_db), user: User = Depends(
 
 
 @router.get("", response_model=list[InventoryResponse])
-def get_inventory(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    medications = (
-        db.query(Medication)
-        .options(selectinload(Medication.lots), selectinload(Medication.active_ingredient), selectinload(Medication.presentation))
+def get_inventory(
+    limit: int | None = Query(None, ge=1),
+    offset: int = Query(0, ge=0),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    # Only medications with at least one lot owned by the authenticated user.
+    # The correlated EXISTS keeps the filter in SQL; ordering by Medication.id
+    # makes pagination deterministic and matches the reassembly order below.
+    medication_ids_query = (
+        db.query(Medication.id)
+        .filter(
+            db.query(Lot.id)
+            .filter(Lot.medication_id == Medication.id, Lot.user_id == user.id)
+            .exists()
+        )
+        .order_by(Medication.id)
+    )
+    if limit is not None:
+        medication_ids_query = medication_ids_query.limit(limit)
+    if offset:
+        medication_ids_query = medication_ids_query.offset(offset)
+    medication_ids = [row[0] for row in medication_ids_query.all()]
+    if not medication_ids:
+        return []
+
+    # Load just the current user's lots for those medications; the medication
+    # and its related catalog names are fetched in the same query.
+    lots = (
+        db.query(Lot)
+        .join(Medication, Lot.medication_id == Medication.id)
+        .options(
+            contains_eager(Lot.medication).options(
+                joinedload(Medication.active_ingredient),
+                joinedload(Medication.presentation),
+            )
+        )
+        .filter(Lot.user_id == user.id, Lot.medication_id.in_(medication_ids))
         .all()
     )
-    result = []
-    for med in medications:
-        user_lots = [lot for lot in med.lots if lot.user_id == user.id]
-        if not user_lots:
-            continue
-        total_quantity = sum(lot.quantity for lot in user_lots)
-        result.append(
-            InventoryResponse(
+
+    grouped: dict[str, InventoryResponse] = {}
+    for lot in lots:
+        med = lot.medication
+        item = grouped.get(med.id)
+        if item is None:
+            item = InventoryResponse(
                 id=med.id,
                 national_code=med.national_code,
                 name=med.name,
@@ -178,8 +225,11 @@ def get_inventory(db: Session = Depends(get_db), user: User = Depends(get_curren
                 dosage=med.dosage,
                 active_ingredient_name=med.active_ingredient.name if med.active_ingredient else None,
                 presentation_name=med.presentation.name if med.presentation else None,
-                total_quantity=total_quantity,
-                lots=[LotResponse.model_validate(lot) for lot in user_lots],
+                total_quantity=0,
+                lots=[],
             )
-        )
-    return result
+            grouped[med.id] = item
+        item.lots.append(LotResponse.model_validate(lot))
+        item.total_quantity += lot.quantity
+
+    return [grouped[med_id] for med_id in medication_ids if med_id in grouped]

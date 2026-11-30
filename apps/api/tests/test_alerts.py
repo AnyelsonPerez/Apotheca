@@ -1,11 +1,14 @@
 """Integration tests for the alerts router: expiry and depletion calculation."""
 from datetime import date, datetime, timedelta, timezone
 
+import pytest
 import respx
 from httpx import Response
+from sqlalchemy.orm import sessionmaker
 
 from apotheca_api.app import app
 from apotheca_api.models import Lot, Medication, NotificationLog, User, Settings
+from apotheca_api.routers import alerts as alerts_router
 
 
 def _create_med_and_lot(db_session, user_id, quantity=10, expiry_date=None, daily_dose=None,
@@ -48,6 +51,13 @@ def _create_med_and_lot(db_session, user_id, quantity=10, expiry_date=None, dail
 
 def _get_user_id(db_session):
     return db_session.query(User).filter(User.email == "test@example.com").first().id
+
+
+@pytest.fixture
+def background_db(monkeypatch, db_engine):
+    """Background tasks use their own session; bind it to the test database."""
+    TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=db_engine)
+    monkeypatch.setattr(alerts_router, "SessionLocal", TestingSessionLocal)
 
 
 class TestAlertsAccess:
@@ -140,6 +150,7 @@ class TestDepletionAlerts:
         assert len(body["depletion"]) == 0
 
 
+@pytest.mark.usefixtures("background_db")
 class TestNtfyNotifications:
     def test_expired_lot_sends_ntfy_notification(self, seeded_client, auth_headers, db_session):
         """Expired lot with ntfy_url set → NotificationLog with status 'sent'."""
@@ -150,20 +161,60 @@ class TestNtfyNotifications:
 
         user_id = _get_user_id(db_session)
         expiry = datetime.now(timezone.utc) - timedelta(days=5)
-        _create_med_and_lot(db_session, user_id, quantity=5, expiry_date=expiry)
+        _med, lot = _create_med_and_lot(db_session, user_id, quantity=5, expiry_date=expiry)
+        message = f" caducado: Test Medication (lote {lot.id[:8]})"
 
         with respx.mock:
-            respx.post("https://ntfy.example.com/apotheca").mock(
+            route = respx.post("https://ntfy.example.com/apotheca").mock(
                 return_value=Response(200, json={"event": "up"})
             )
             res = seeded_client.get("/api/alerts", headers=auth_headers)
 
         assert res.status_code == 200
+        assert route.called
+        request = route.calls[0].request
+        assert request.headers["Title"] == "Apotheca - expiry"
+        assert request.headers["Tags"] == "pill,warning"
+        assert request.content == message.encode()
         logs = db_session.query(NotificationLog).all()
         assert len(logs) == 1
         assert logs[0].status == "sent"
         assert logs[0].notification_type == "expiry"
-        assert logs[0].lot_id is not None
+        assert logs[0].message == message
+        assert logs[0].lot_id == lot.id
+
+    def test_low_stock_sends_depletion_notification(self, seeded_client, auth_headers, db_session):
+        """A lot with <= 2 days left sends a depletion notification in the background."""
+        ntfy_row = db_session.query(Settings).filter(Settings.key == "ntfy_url").first()
+        ntfy_row.value = "https://ntfy.example.com"
+        db_session.commit()
+
+        user_id = _get_user_id(db_session)
+        _med, lot = _create_med_and_lot(
+            db_session, user_id,
+            quantity=2, daily_dose=1.0,
+            dose_start_date=date.today(),
+        )
+        message = " agotándose: Test Medication — 2.0 días restantes (2.0 u)"
+
+        with respx.mock:
+            route = respx.post("https://ntfy.example.com/apotheca").mock(
+                return_value=Response(200, json={"event": "up"})
+            )
+            res = seeded_client.get("/api/alerts", headers=auth_headers)
+
+        assert res.status_code == 200
+        assert route.called
+        request = route.calls[0].request
+        assert request.headers["Title"] == "Apotheca - depletion"
+        assert request.headers["Tags"] == "pill,warning"
+        assert request.content == message.encode()
+        logs = db_session.query(NotificationLog).all()
+        assert len(logs) == 1
+        assert logs[0].status == "sent"
+        assert logs[0].notification_type == "depletion"
+        assert logs[0].message == message
+        assert logs[0].lot_id == lot.id
 
     def test_ntfy_disabled_when_no_url(self, seeded_client, auth_headers, db_session):
         """When ntfy_url is empty, no notification is sent."""
@@ -187,13 +238,40 @@ class TestNtfyNotifications:
 
         user_id = _get_user_id(db_session)
         expiry = datetime.now(timezone.utc) - timedelta(days=5)
-        _create_med_and_lot(db_session, user_id, quantity=5, expiry_date=expiry)
+        _med, lot = _create_med_and_lot(db_session, user_id, quantity=5, expiry_date=expiry)
 
         with respx.mock:
-            respx.post("https://ntfy.example.com/apotheca").mock(side_effect=ConnectError("connection refused"))
+            route = respx.post("https://ntfy.example.com/apotheca").mock(side_effect=ConnectError("connection refused"))
             res = seeded_client.get("/api/alerts", headers=auth_headers)
 
         assert res.status_code == 200
+        assert route.called
         logs = db_session.query(NotificationLog).all()
         assert len(logs) == 1
         assert logs[0].status == "failed"
+        assert logs[0].notification_type == "expiry"
+        assert logs[0].lot_id == lot.id
+
+    def test_ntfy_http_error_logs_failed_status(self, seeded_client, auth_headers, db_session):
+        """A 5xx ntfy response is logged as 'failed' without raising out of the task."""
+        ntfy_row = db_session.query(Settings).filter(Settings.key == "ntfy_url").first()
+        ntfy_row.value = "https://ntfy.example.com"
+        db_session.commit()
+
+        user_id = _get_user_id(db_session)
+        expiry = datetime.now(timezone.utc) - timedelta(days=5)
+        _med, lot = _create_med_and_lot(db_session, user_id, quantity=5, expiry_date=expiry)
+
+        with respx.mock:
+            route = respx.post("https://ntfy.example.com/apotheca").mock(
+                return_value=Response(500, text="Internal Server Error")
+            )
+            res = seeded_client.get("/api/alerts", headers=auth_headers)
+
+        assert res.status_code == 200
+        assert route.called
+        logs = db_session.query(NotificationLog).all()
+        assert len(logs) == 1
+        assert logs[0].status == "failed"
+        assert logs[0].notification_type == "expiry"
+        assert logs[0].lot_id == lot.id
