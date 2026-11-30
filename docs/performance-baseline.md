@@ -38,6 +38,8 @@ Fecha: 2026-11-30. Rama: `perf/api-quick-wins`, base `main`.
 - `lots` y `health` se mantienen dentro del ruido de medición.
 - El cliente CIMA reutiliza conexiones y cachea búsquedas por 300 s; este benchmark no incluye llamadas a CIMA, por lo que su mejora no aparece aquí.
 
+Suite final: `uv run pytest --tb=short -q`: 199 passed, 2 warnings.
+
 ## Pendiente (fuera de esta rama)
 
 - **Alcance por usuario del catálogo `/inventory/medications`**: `list`, `get` y `delete` siguen operando sobre la tabla global `Medication`, sin filtrar por `user_id`. Cambiarlo altera el contrato y puede afectar a web/mobile/E2E; se documenta como deuda conocida y se abordará en una rama separada.
