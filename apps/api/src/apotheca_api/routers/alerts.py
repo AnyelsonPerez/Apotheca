@@ -41,11 +41,12 @@ async def _send_ntfy_notification(lot_id: str, message: str, alert_type: str):
         status = "sent"
         try:
             async with httpx.AsyncClient(timeout=10) as client:
-                await client.post(
+                resp = await client.post(
                     f"{ntfy_url.rstrip('/')}/{ntfy_settings['ntfy_topic']}",
                     content=message,
                     headers={"Title": f"Apotheca - {alert_type}", "Tags": "pill,warning"},
                 )
+                resp.raise_for_status()
         except Exception:
             status = "failed"
 

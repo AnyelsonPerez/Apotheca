@@ -251,3 +251,27 @@ class TestNtfyNotifications:
         assert logs[0].status == "failed"
         assert logs[0].notification_type == "expiry"
         assert logs[0].lot_id == lot.id
+
+    def test_ntfy_http_error_logs_failed_status(self, seeded_client, auth_headers, db_session):
+        """A 5xx ntfy response is logged as 'failed' without raising out of the task."""
+        ntfy_row = db_session.query(Settings).filter(Settings.key == "ntfy_url").first()
+        ntfy_row.value = "https://ntfy.example.com"
+        db_session.commit()
+
+        user_id = _get_user_id(db_session)
+        expiry = datetime.now(timezone.utc) - timedelta(days=5)
+        _med, lot = _create_med_and_lot(db_session, user_id, quantity=5, expiry_date=expiry)
+
+        with respx.mock:
+            route = respx.post("https://ntfy.example.com/apotheca").mock(
+                return_value=Response(500, text="Internal Server Error")
+            )
+            res = seeded_client.get("/api/alerts", headers=auth_headers)
+
+        assert res.status_code == 200
+        assert route.called
+        logs = db_session.query(NotificationLog).all()
+        assert len(logs) == 1
+        assert logs[0].status == "failed"
+        assert logs[0].notification_type == "expiry"
+        assert logs[0].lot_id == lot.id
