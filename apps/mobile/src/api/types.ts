@@ -21,6 +21,7 @@ export interface Medication {
   laboratory: string | null
   dosage: string | null
   prescription: boolean
+  cpresc: string | null
   active_ingredient_name: string | null
   presentation_name: string | null
   lots: Lot[]
@@ -85,6 +86,7 @@ export interface CimaSearchResult {
   labtitular: string
   dosis: string
   cpresc: string
+  receta?: boolean
   in_inventory?: boolean
   medication_id?: string
 }
@@ -103,6 +105,7 @@ export interface CimaBarcodeResult {
   pactivos: string
   labtitular: string
   cpresc: string
+  receta?: boolean
   dosis: string
   in_inventory: boolean
   medication_id: string | null

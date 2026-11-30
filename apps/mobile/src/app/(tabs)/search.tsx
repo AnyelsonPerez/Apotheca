@@ -164,7 +164,7 @@ export default function SearchScreen() {
                   <View style={styles.row}>
                     <Chip mode="outlined" style={styles.chip}>{item.nregistro}</Chip>
                     {item.cpresc && item.cpresc !== 'Sin Receta' && (
-                      <Chip mode="outlined" style={[styles.chip, styles.prescChip]}>Con receta</Chip>
+                      <Chip mode="outlined" style={[styles.chip, styles.prescChip]}>{item.receta ? 'Con receta' : item.cpresc}</Chip>
                     )}
                     {alreadyAdded ? (
                       <Chip mode="outlined" style={[styles.chip, styles.addedChip]} textStyle={styles.addedChipText}>En inventario</Chip>
