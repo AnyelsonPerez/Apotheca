@@ -1,5 +1,8 @@
 """Integration tests for the CIMA router: search, barcode lookup, and medication detail."""
 import json
+import logging
+
+import httpx
 
 from apotheca_api.models import ActiveIngredient, Lot, Medication, Presentation, User
 
@@ -213,3 +216,74 @@ class TestCimaMedicationDetail:
         patch_cima._med = {"error": "Not found"}
         res = seeded_client.get("/api/cima/nonexistent", headers=auth_headers)
         assert res.status_code == 404
+
+
+SECRET_DETAIL = "SUPER-SECRET-CIMA-UPSTREAM-DETAIL-9f3a"
+
+
+class TestCimaErrorResponseSanitization:
+    """502 responses stay stable and never echo upstream exception text."""
+
+    def test_search_error_hides_exception_message(self, seeded_client, auth_headers, patch_cima, caplog):
+        async def raise_error(nombre, page=1, page_size=25):
+            raise RuntimeError(SECRET_DETAIL)
+
+        patch_cima.search_by_name = raise_error
+        with caplog.at_level(logging.WARNING, logger="apotheca_api.routers.cima"):
+            res = seeded_client.get("/api/cima/search?nombre=test", headers=auth_headers)
+
+        assert res.status_code == 502
+        assert res.json() == {"detail": "Error consultando CIMA"}
+        assert SECRET_DETAIL not in res.text
+        assert "CIMA request failed" in caplog.text
+        assert SECRET_DETAIL in caplog.text
+
+    def test_barcode_cn_error_hides_exception_message(self, seeded_client, auth_headers, patch_cima):
+        async def raise_error(cn):
+            raise RuntimeError(SECRET_DETAIL)
+
+        patch_cima.search_by_cn = raise_error
+        res = seeded_client.get("/api/cima/barcode/679489", headers=auth_headers)
+
+        assert res.status_code == 502
+        assert res.json() == {"detail": "Error consultando CIMA"}
+        assert SECRET_DETAIL not in res.text
+
+    def test_barcode_fallback_error_hides_exception_message(self, seeded_client, auth_headers, patch_cima):
+        patch_cima._search = {"resultados": [], "totalResultados": 0, "pagina": 1, "tamPagina": 25}
+
+        async def raise_error(nregistro):
+            raise RuntimeError(SECRET_DETAIL)
+
+        patch_cima.get_medication = raise_error
+        res = seeded_client.get("/api/cima/barcode/12345", headers=auth_headers)
+
+        assert res.status_code == 502
+        assert res.json() == {"detail": "Error consultando CIMA"}
+        assert SECRET_DETAIL not in res.text
+
+    def test_detail_error_hides_exception_message(self, seeded_client, auth_headers, patch_cima):
+        async def raise_error(nregistro):
+            raise RuntimeError(SECRET_DETAIL)
+
+        patch_cima.get_medication = raise_error
+        res = seeded_client.get("/api/cima/12345", headers=auth_headers)
+
+        assert res.status_code == 502
+        assert res.json() == {"detail": "Error consultando CIMA"}
+        assert SECRET_DETAIL not in res.text
+
+    def test_detail_http_status_error_hides_exception_message(self, seeded_client, auth_headers, patch_cima):
+        async def raise_error(nregistro):
+            raise httpx.HTTPStatusError(
+                SECRET_DETAIL,
+                request=httpx.Request("GET", "https://cima.example/medicamento"),
+                response=httpx.Response(502),
+            )
+
+        patch_cima.get_medication = raise_error
+        res = seeded_client.get("/api/cima/12345", headers=auth_headers)
+
+        assert res.status_code == 502
+        assert res.json() == {"detail": "Error consultando CIMA"}
+        assert SECRET_DETAIL not in res.text

@@ -207,6 +207,8 @@ class TestSharedHttpClient:
 async def test_lifespan_closes_shared_client(monkeypatch):
     from apotheca_api import app as app_module
 
+    monkeypatch.setattr(settings, "debug", True)
+
     closed = []
 
     class FakeCimaClient:

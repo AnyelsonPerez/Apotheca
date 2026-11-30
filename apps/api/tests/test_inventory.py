@@ -2,6 +2,7 @@
 
 CIMA HTTP calls are mocked via patch_cima fixture — no real network calls.
 """
+import logging
 from datetime import date, timedelta
 
 from apotheca_api.models import ActiveIngredient, Lot, Medication, Presentation, User
@@ -311,3 +312,28 @@ class TestUnauthenticatedAccess:
         assert res.status_code == 401
 
 
+SECRET_DETAIL = "SUPER-SECRET-CIMA-UPSTREAM-DETAIL-9f3a"
+
+
+class TestCimaErrorResponseSanitization:
+    """Inventory CIMA failures return a stable 502 without upstream details."""
+
+    def test_add_medication_from_cima_error_hides_exception_message(
+        self, seeded_client, auth_headers, patch_cima, caplog
+    ):
+        async def raise_error(nregistro):
+            raise RuntimeError(SECRET_DETAIL)
+
+        patch_cima.get_medication = raise_error
+        with caplog.at_level(logging.WARNING, logger="apotheca_api.routers.inventory"):
+            res = seeded_client.post(
+                "/api/inventory/medications",
+                json={"nregistro": "99999"},
+                headers=auth_headers,
+            )
+
+        assert res.status_code == 502
+        assert res.json() == {"detail": "Error CIMA"}
+        assert SECRET_DETAIL not in res.text
+        assert "CIMA request failed" in caplog.text
+        assert SECRET_DETAIL in caplog.text

@@ -6,12 +6,14 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from apotheca_api.cima import get_cima_client
+from apotheca_api.config import validate_production_settings
 from apotheca_api.database import get_db
 from apotheca_api.routers import alerts, auth, cima, inventory, settings
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    validate_production_settings()
     from apotheca_api.seed import seed_settings
     db = next(get_db())
     try:

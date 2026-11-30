@@ -1,4 +1,5 @@
 import json
+import logging
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session, contains_eager, joinedload
@@ -15,6 +16,8 @@ from apotheca_api.schemas_inventory import (
     MedicationCreate,
     MedicationResponse,
 )
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/inventory", tags=["inventory"], dependencies=[Depends(get_current_user)])
 
@@ -52,7 +55,8 @@ async def add_medication_from_cima(
     try:
         cima_data = await client.get_medication(payload.nregistro)
     except Exception as exc:
-        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=f"Error CIMA: {exc}")
+        logger.warning("CIMA request failed", exc_info=True)
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Error CIMA")
 
     if "error" in cima_data:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Medicamento no encontrado en CIMA")

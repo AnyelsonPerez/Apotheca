@@ -1,4 +1,5 @@
 import json
+import logging
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -8,6 +9,8 @@ from apotheca_api.cima import get_cima_client
 from apotheca_api.database import get_db
 from apotheca_api.deps import get_current_user
 from apotheca_api.models import Lot, Medication, User
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/cima", tags=["cima"], dependencies=[Depends(get_current_user)])
 
@@ -92,9 +95,10 @@ async def search_medications(
         else:
             data = await client.search_by_active_ingredient(cima_term, page, page_size)
     except Exception as exc:
+        logger.warning("CIMA request failed", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=f"Error consultando CIMA: {exc}",
+            detail="Error consultando CIMA",
         )
 
     local_nregistros = {r["nregistro"] for r in local_results}
@@ -168,9 +172,10 @@ async def search_by_cn(cn: str, db: Session = Depends(get_db), user: User = Depe
         try:
             data = await client.search_by_cn(cn_clean)
         except Exception as exc:
+            logger.warning("CIMA request failed", exc_info=True)
             raise HTTPException(
                 status_code=status.HTTP_502_BAD_GATEWAY,
-                detail=f"Error consultando CIMA: {exc}",
+                detail="Error consultando CIMA",
             )
         resultados = data.get("resultados", []) or []
 
@@ -180,9 +185,10 @@ async def search_by_cn(cn: str, db: Session = Depends(get_db), user: User = Depe
         try:
             detail = await client.get_medication(digits)
         except Exception as exc:
+            logger.warning("CIMA request failed", exc_info=True)
             raise HTTPException(
                 status_code=status.HTTP_502_BAD_GATEWAY,
-                detail=f"Error consultando CIMA: {exc}",
+                detail="Error consultando CIMA",
             )
         if detail and "error" not in detail:
             resultados = [detail]
@@ -240,9 +246,11 @@ async def get_medication_detail(nregistro: str, db: Session = Depends(get_db)):
     try:
         data = await client.get_medication(nregistro)
     except httpx.HTTPStatusError as exc:
-        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=f"Error CIMA: {exc}")
+        logger.warning("CIMA request failed", exc_info=True)
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Error consultando CIMA")
     except Exception as exc:
-        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=f"Error CIMA: {exc}")
+        logger.warning("CIMA request failed", exc_info=True)
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Error consultando CIMA")
 
     if "error" in data:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Medicamento no encontrado")
