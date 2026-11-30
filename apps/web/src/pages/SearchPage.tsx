@@ -9,8 +9,8 @@ import type { CimaSearchResult } from '../api/types'
 
 /** Extract the unit count from a CIMA presentation name like "..., 20 sobres" */
 function parsePresentationQty(nombre: string): number | null {
-  const match = nombre.match(/,\s*(\d+)\s+/i)
-  return match ? parseInt(match[1], 10) : null
+  const match = /,\s*(\d+)\s+/i.exec(nombre)
+  return match ? Number.parseInt(match[1], 10) : null
 }
 
 /** Format a Date as YYYY-MM-DD using local components (avoids toISOString UTC off-by-one). */

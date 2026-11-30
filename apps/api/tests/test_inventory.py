@@ -164,7 +164,8 @@ class TestLots:
 
         first = seeded_client.get("/api/inventory/lots?limit=2", headers=auth_headers)
         second = seeded_client.get("/api/inventory/lots?limit=2&offset=2", headers=auth_headers)
-        assert first.status_code == 200 and second.status_code == 200
+        assert first.status_code == 200
+        assert second.status_code == 200
         assert len(first.json()) == 2
         assert len(second.json()) == 1
         assert {lot["id"] for lot in first.json()} | {lot["id"] for lot in second.json()} == all_ids
@@ -285,13 +286,15 @@ class TestInventory:
         assert all_ids == {first_med, second_med}
 
         page = seeded_client.get("/api/inventory?limit=1", headers=auth_headers)
-        assert page.status_code == 200 and len(page.json()) == 1
+        assert page.status_code == 200
+        assert len(page.json()) == 1
         page_id = page.json()[0]["id"]
         assert page_id in all_ids
         assert len(page.json()[0]["lots"]) == 1
 
         next_page = seeded_client.get("/api/inventory?limit=1&offset=1", headers=auth_headers)
-        assert next_page.status_code == 200 and len(next_page.json()) == 1
+        assert next_page.status_code == 200
+        assert len(next_page.json()) == 1
         assert next_page.json()[0]["id"] in all_ids - {page_id}
         assert seeded_client.get("/api/inventory?offset=2", headers=auth_headers).json() == []
 
@@ -328,7 +331,8 @@ class TestPaginationDeterminism:
         assert len(all_ids) == 4
         page_one = ids("limit=2")
         page_two = ids("limit=2&offset=2")
-        assert len(page_one) == 2 and len(page_two) == 2
+        assert len(page_one) == 2
+        assert len(page_two) == 2
         assert not set(page_one) & set(page_two)
         assert set(page_one) | set(page_two) == set(all_ids)
         assert page_one == all_ids[:2]

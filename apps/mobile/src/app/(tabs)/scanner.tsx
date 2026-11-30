@@ -1,7 +1,7 @@
 import { useState, useRef, useCallback } from 'react';
 import { View, Text, StyleSheet, Pressable, Linking, Alert } from 'react-native';
 import { CameraView, BarcodeScanningResult, useCameraPermissions } from 'expo-camera';
-import { Card, Button, Title, Paragraph, ActivityIndicator, IconButton } from 'react-native-paper';
+import { Card, Button, Text as PaperText, ActivityIndicator, IconButton } from 'react-native-paper';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter, useFocusEffect, useIsFocused } from 'expo-router';
 import * as Haptics from 'expo-haptics';
@@ -61,7 +61,7 @@ export default function ScannerScreen() {
     // Brief delay so the user can see the scanned code before lookup
     setTimeout(() => {
       if (isScanningRef.current) {
-        searchByBarcode(data);
+        void searchByBarcode(data);
       }
     }, 300);
   }, []);
@@ -133,24 +133,24 @@ export default function ScannerScreen() {
       <View style={styles.resultContainer}>
         <Card style={styles.card}>
           <Card.Content>
-            <Title>Resultado del escaneo</Title>
-            <Paragraph style={styles.code}>Código: {scannedCode}</Paragraph>
+            <PaperText variant="titleLarge">Resultado del escaneo</PaperText>
+            <PaperText variant="bodyMedium" style={styles.code}>Código: {scannedCode}</PaperText>
             {searching && <ActivityIndicator style={styles.loader} />}
             {searchResult && (
               <View style={styles.resultInfo}>
-                <Title style={styles.medName}>{searchResult.nombre}</Title>
+                <PaperText variant="titleLarge" style={styles.medName}>{searchResult.nombre}</PaperText>
                 {searchResult.in_inventory ? (
                   <View style={styles.inventoryBadge}>
                     <Text style={styles.inventoryBadgeText}>✓ En inventario · {searchResult.total_quantity} ud.</Text>
                   </View>
                 ) : null}
-                <Paragraph>{searchResult.pactivos}</Paragraph>
-                <Paragraph style={styles.lab}>{searchResult.labtitular}</Paragraph>
+                <PaperText variant="bodyMedium">{searchResult.pactivos}</PaperText>
+                <PaperText variant="bodyMedium" style={styles.lab}>{searchResult.labtitular}</PaperText>
               </View>
             )}
             {!searching && !searchResult && (
               <View>
-                <Paragraph style={styles.notFound}>No se encontró el medicamento en CIMA</Paragraph>
+                <PaperText variant="bodyMedium" style={styles.notFound}>No se encontró el medicamento en CIMA</PaperText>
                 <Button
                   mode="outlined"
                   textColor={BrandColors.primary}

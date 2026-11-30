@@ -4,8 +4,8 @@ import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityI
 import { BrandColors } from '@/constants/theme';
 
 interface ErrorViewProps {
-  message?: string;
-  onRetry?: () => void;
+  readonly message?: string;
+  readonly onRetry?: () => void;
 }
 
 export function ErrorView({ message = 'Algo salió mal', onRetry }: ErrorViewProps) {

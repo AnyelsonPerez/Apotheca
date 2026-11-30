@@ -1,5 +1,5 @@
 import { View, StyleSheet, Modal, Platform, ScrollView, Pressable } from 'react-native';
-import { Card, Title, Paragraph, Button, TextInput, IconButton, Portal } from 'react-native-paper';
+import { Card, Text as PaperText, Button, TextInput, IconButton, Portal } from 'react-native-paper';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, useCallback } from 'react';
 import * as Haptics from 'expo-haptics';
@@ -11,10 +11,10 @@ import { ToastSnackbar } from '@/components/ToastSnackbar';
 import { BrandColors } from '@/constants/theme';
 
 export interface AddLotModalProps {
-  visible: boolean;
-  medicationId: string | null;
-  medicationName: string | null;
-  onClose: () => void;
+  readonly visible: boolean;
+  readonly medicationId: string | null;
+  readonly medicationName: string | null;
+  readonly onClose: () => void;
 }
 
 export function AddLotModal({ visible, medicationId, medicationName, onClose }: AddLotModalProps) {
@@ -80,12 +80,12 @@ export function AddLotModal({ visible, medicationId, medicationName, onClose }: 
             <ScrollView contentContainerStyle={styles.modalScroll}>
               <Card>
                 <Card.Content>
-                  <Title>Añadir lote</Title>
-                  <Paragraph numberOfLines={2} style={styles.modalMedName}>{medicationName}</Paragraph>
+                  <PaperText variant="titleLarge">Añadir lote</PaperText>
+                  <PaperText variant="bodyMedium" numberOfLines={2} style={styles.modalMedName}>{medicationName}</PaperText>
                   <TextInput
                     label="Cantidad"
                     value={quantity}
-                    onChangeText={(t) => setQuantity(t.replace(/[^0-9]/g, ''))}
+                    onChangeText={(t) => setQuantity(t.replace(/\D/g, ''))}
                     mode="outlined"
                     keyboardType="numeric"
                     error={quantity !== '' && (Number(quantity) < 0 || !/^\d+$/.test(quantity))}
@@ -110,7 +110,7 @@ export function AddLotModal({ visible, medicationId, medicationName, onClose }: 
                     style={styles.input}
                   />
                   <View style={styles.dateRow}>
-                    <Paragraph style={styles.dateLabel}>Inicio de la toma:</Paragraph>
+                    <PaperText variant="bodyMedium" style={styles.dateLabel}>Inicio de la toma:</PaperText>
                     <Button
                       mode="outlined"
                       onPress={() => { setDatePickerTarget('dose'); setShowDatePicker(true); }}
@@ -125,7 +125,7 @@ export function AddLotModal({ visible, medicationId, medicationName, onClose }: 
                     )}
                   </View>
                   <View style={styles.dateRow}>
-                    <Paragraph style={styles.dateLabel}>Caducidad:</Paragraph>
+                    <PaperText variant="bodyMedium" style={styles.dateLabel}>Caducidad:</PaperText>
                     <Button
                       mode="outlined"
                       onPress={() => { setDatePickerTarget('expiry'); setShowDatePicker(true); }}
@@ -146,7 +146,7 @@ export function AddLotModal({ visible, medicationId, medicationName, onClose }: 
                         mode="date"
                         display={Platform.OS === 'ios' ? 'spinner' : 'default'}
                         minimumDate={datePickerTarget === 'expiry' ? new Date() : undefined}
-                        onChange={(_, date) => {
+                        onValueChange={(_, date) => {
                           if (Platform.OS === 'android') {
                             setShowDatePicker(false);
                           }
@@ -155,6 +155,7 @@ export function AddLotModal({ visible, medicationId, medicationName, onClose }: 
                             else setExpiryDate(date);
                           }
                         }}
+                        onDismiss={() => setShowDatePicker(false)}
                       />
                       {Platform.OS === 'ios' && (
                         <View style={styles.datePickerActions}>

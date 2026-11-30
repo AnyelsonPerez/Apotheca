@@ -12,11 +12,11 @@ import {
 import { BrowserMultiFormatReader, type IScannerControls } from '@zxing/browser'
 
 interface BarcodeScannerModalProps {
-  opened: boolean
-  onClose: () => void
+   readonly opened: boolean
+   readonly onClose: () => void
   /** Submit a scanned code. Resolve true on success (modal can close);
    * resolve false or reject on failure (scanner will restart the camera). */
-  onScan: (barcode: string) => Promise<boolean>
+   readonly onScan: (barcode: string) => Promise<boolean>
 }
 
 type ScannerPhase =
@@ -235,7 +235,7 @@ export function BarcodeScannerModal({ opened, onClose, onScan }: BarcodeScannerM
 
   /** Native BarcodeDetector loop driven by requestVideoFrameCallback. */
   const detectWithNativeApi = useCallback(
-    async (video: HTMLVideoElement) => {
+    (video: HTMLVideoElement) => {
       const Ctor = (window as unknown as { BarcodeDetector?: BarcodeDetectorCtor }).BarcodeDetector
       if (!Ctor) {
         startZxingFallback(video)
@@ -597,7 +597,7 @@ export function BarcodeScannerModal({ opened, onClose, onScan }: BarcodeScannerM
             value={manualCode}
             onChange={(e) => setManualCode(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === 'Enter') handleSubmitManual()
+              if (e.key === 'Enter') void handleSubmitManual()
             }}
             leftSection={<IconArrowBackUp size={16} style={{ transform: 'rotate(90deg)' }} />}
           />

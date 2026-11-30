@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { View, StyleSheet, KeyboardAvoidingView, Platform } from 'react-native';
-import { TextInput, Button, Text, Title, useTheme } from 'react-native-paper';
+import { TextInput, Button, Text, useTheme } from 'react-native-paper';
 import { useRouter } from 'expo-router';
 import { getStoredApiUrl, getApiUrl, setApiUrl } from '@/api/client';
 import { BrandColors } from '@/constants/theme';
@@ -48,7 +48,7 @@ export default function SetupScreen() {
       style={[styles.container, { backgroundColor: theme.colors.background }]}
     >
       <View style={styles.form}>
-        <Title style={styles.title}>Apotheca</Title>
+        <Text variant="titleLarge" style={styles.title}>Apotheca</Text>
         <Text style={styles.subtitle}>Configura tu servidor</Text>
 
         <TextInput
@@ -59,7 +59,7 @@ export default function SetupScreen() {
           autoCapitalize="none"
           autoCorrect={false}
           keyboardType="url"
-          placeholder="http://192.168.50.9"
+          placeholder="https://192.168.50.9"
           style={styles.input}
           error={!!error}
         />

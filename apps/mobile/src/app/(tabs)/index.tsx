@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { View, Text, StyleSheet, FlatList, Pressable, Alert } from 'react-native';
-import { Card, Title, Paragraph, IconButton, ActivityIndicator } from 'react-native-paper';
+import { Card, Text as PaperText, IconButton, ActivityIndicator } from 'react-native-paper';
 import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useCallback } from 'react';
@@ -51,7 +51,7 @@ export default function HomeScreen() {
   ), [user, handleLogout]);
 
   const handleAlertPress = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     router.push('/(tabs)/inventory');
   };
 
@@ -63,21 +63,21 @@ export default function HomeScreen() {
       <Card style={[styles.alertCard, isUrgent && styles.alertCardUrgent]}>
         <Card.Content>
           <View style={styles.alertHeader}>
-            <Title style={styles.alertTitle} numberOfLines={2}>{item.medication_name}</Title>
-            <Paragraph style={styles.alertQty}>{item.quantity} ud</Paragraph>
+            <PaperText variant="titleLarge" style={styles.alertTitle} numberOfLines={2}>{item.medication_name}</PaperText>
+            <PaperText variant="bodyMedium" style={styles.alertQty}>{item.quantity} ud</PaperText>
           </View>
           {type === 'expiry' ? (
-            <Paragraph style={styles.alertDetail}>
+            <PaperText variant="bodyMedium" style={styles.alertDetail}>
               {item.days_until_expiry !== null && item.days_until_expiry <= 0
                 ? `Caducado hace ${Math.abs(item.days_until_expiry)} día(s)`
                 : `Caduca en ${item.days_until_expiry} día(s)`}
-            </Paragraph>
+            </PaperText>
           ) : (
-            <Paragraph style={styles.alertDetail}>
+            <PaperText variant="bodyMedium" style={styles.alertDetail}>
               {item.days_until_depleted !== null
                 ? `Aprox. ${item.days_until_depleted} día(s) de stock`
                 : 'Agotándose'}
-            </Paragraph>
+            </PaperText>
           )}
         </Card.Content>
       </Card>
@@ -96,18 +96,18 @@ export default function HomeScreen() {
   listData.push(
     <Card key="summary" style={styles.card}>
       <Card.Content>
-        <Title>Resumen</Title>
+        <PaperText variant="titleLarge">Resumen</PaperText>
         {invLoading && !inventory ? (
           <ActivityIndicator style={styles.loader} />
         ) : (
           <View style={styles.statsRow}>
             <View style={styles.stat}>
-              <Paragraph style={styles.statValue}>{totalMeds}</Paragraph>
-              <Paragraph style={styles.statLabel}>Medicamentos</Paragraph>
+              <PaperText variant="bodyMedium" style={styles.statValue}>{totalMeds}</PaperText>
+              <PaperText variant="bodyMedium" style={styles.statLabel}>Medicamentos</PaperText>
             </View>
             <View style={styles.stat}>
-              <Paragraph style={styles.statValue}>{totalUnits}</Paragraph>
-              <Paragraph style={styles.statLabel}>Unidades</Paragraph>
+              <PaperText variant="bodyMedium" style={styles.statValue}>{totalUnits}</PaperText>
+              <PaperText variant="bodyMedium" style={styles.statLabel}>Unidades</PaperText>
             </View>
           </View>
         )}
@@ -121,10 +121,10 @@ export default function HomeScreen() {
       <Card key="empty" style={styles.card}>
         <Card.Content style={styles.emptyContent}>
           <Text style={styles.emptyIcon}>💊</Text>
-          <Title style={styles.emptyTitle}>Sin medicamentos</Title>
-          <Paragraph style={styles.emptyText}>
+          <PaperText variant="titleLarge" style={styles.emptyTitle}>Sin medicamentos</PaperText>
+          <PaperText variant="bodyMedium" style={styles.emptyText}>
             Añade tu primer medicamento buscando o escaneando su código de barras.
-          </Paragraph>
+          </PaperText>
         </Card.Content>
         <Card.Actions>
           <Pressable onPress={() => router.push('/(tabs)/search')}>
@@ -176,8 +176,8 @@ export default function HomeScreen() {
         !invLoading && totalMeds > 0 && expiryAlerts.length === 0 && depletionAlerts.length === 0 ? (
           <Card style={styles.card}>
             <Card.Content>
-              <Title>Todo en orden </Title>
-              <Paragraph>No hay alertas activas.</Paragraph>
+              <PaperText variant="titleLarge">Todo en orden </PaperText>
+              <PaperText variant="bodyMedium">No hay alertas activas.</PaperText>
             </Card.Content>
           </Card>
         ) : <View />

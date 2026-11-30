@@ -39,11 +39,14 @@ class TestValidateProductionSettings:
         def fail_validation():
             raise RuntimeError("unsafe production settings")
 
-        def fail_seeding(db):
-            raise AssertionError("seeding must not run before validation")
+        seed_called = False
+
+        def spy_seed(db):
+            nonlocal seed_called
+            seed_called = True
 
         monkeypatch.setattr(app_module, "validate_production_settings", fail_validation)
-        monkeypatch.setattr("apotheca_api.seed.seed_settings", fail_seeding)
+        monkeypatch.setattr("apotheca_api.seed.seed_settings", spy_seed)
 
         async def run():
             async with app_module.lifespan(app_module.app):
@@ -51,6 +54,8 @@ class TestValidateProductionSettings:
 
         with pytest.raises(RuntimeError, match="unsafe production settings"):
             asyncio.run(run())
+
+        assert not seed_called, "seed_settings ran before validation"
 
 
 class TestMissingBearerHeader:

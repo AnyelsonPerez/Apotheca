@@ -1,8 +1,7 @@
-import { ActionIcon, AppShell, Burger, Group, NavLink, Text, Tooltip } from '@mantine/core'
+import { ActionIcon, AppShell, Burger, Group, NavLink, Text, Tooltip, useMantineColorScheme } from '@mantine/core'
 import { useDisclosure } from '@mantine/hooks'
 import { NavLink as RouterLink, useLocation } from 'react-router-dom'
 import { IconSun, IconMoon } from '@tabler/icons-react'
-import { useMantineColorScheme } from '@mantine/core'
 import { useAuth } from '../hooks/useAuth'
 
 const navItems = [
@@ -13,7 +12,7 @@ const navItems = [
   { to: '/app', label: 'App móvil' },
 ]
 
-export function MainLayout({ children }: { children: React.ReactNode }) {
+export function MainLayout({ children }: { readonly children: React.ReactNode }) {
   const [opened, { toggle }] = useDisclosure()
   const location = useLocation()
   const { isAuthenticated, logout } = useAuth()

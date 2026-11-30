@@ -1,7 +1,6 @@
 import json
 import logging
 
-import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session, selectinload
 
@@ -12,7 +11,93 @@ from apotheca_api.models import Lot, Medication, User
 
 logger = logging.getLogger(__name__)
 
+_CIMA_ERROR_MSG = "Error consultando CIMA"
+_CIMA_REQUEST_LOG = "CIMA request failed"
+
 router = APIRouter(prefix="/cima", tags=["cima"], dependencies=[Depends(get_current_user)])
+
+
+def _search_local_meds(
+    db: Session, user_med_ids: set[str], query_term: str, extra_words: list[str]
+) -> list[Medication]:
+    """Search local inventory by name, national_code, or active ingredient."""
+    local_meds = (
+        db.query(Medication)
+        .outerjoin(Medication.active_ingredient)
+        .filter(
+            Medication.id.in_(user_med_ids),
+            (
+                (Medication.name.ilike(f"%{query_term}%"))
+                | (Medication.national_code.ilike(f"%{query_term}%"))
+                | (Medication.active_ingredient.has(Medication.active_ingredient.property.mapper.class_.name.ilike(f"%{query_term}%")))
+            ),
+        )
+        .options(selectinload(Medication.active_ingredient))
+        .all()
+    )
+    for w in extra_words:
+        extra = (
+            db.query(Medication)
+            .outerjoin(Medication.active_ingredient)
+            .filter(
+                Medication.id.in_(user_med_ids),
+                (
+                    (Medication.name.ilike(f"%{w}%"))
+                    | (Medication.active_ingredient.has(Medication.active_ingredient.property.mapper.class_.name.ilike(f"%{w}%")))
+                ),
+            )
+            .options(selectinload(Medication.active_ingredient))
+            .all()
+        )
+        existing_ids = {m.id for m in local_meds}
+        for m in extra:
+            if m.id not in existing_ids:
+                local_meds.append(m)
+    return local_meds
+
+
+def _format_local_results(meds: list[Medication]) -> list[dict]:
+    return [
+        {
+            "nregistro": m.national_code,
+            "nombre": m.name,
+            "pactivos": m.active_ingredient.name if m.active_ingredient else None,
+            "labtitular": m.laboratory,
+            "dosis": m.dosage,
+            "in_inventory": True,
+            "medication_id": m.id,
+        }
+        for m in meds
+    ]
+
+
+def _filter_cima_multiword(resultados: list[dict], words: list[str]) -> list[dict]:
+    """Filter CIMA results to match all search words."""
+    if len(words) <= 1:
+        return resultados
+    filtered = []
+    for m in resultados:
+        combined = f"{(m.get('nombre') or '').lower()} {(m.get('pactivos') or '').lower()}"
+        if all(w in combined for w in words):
+            filtered.append(m)
+    return filtered
+
+
+def _format_cima_results(resultados: list[dict], local_nregistros: set[str]) -> list[dict]:
+    return [
+        {
+            "nregistro": m.get("nregistro"),
+            "nombre": m.get("nombre"),
+            "pactivos": m.get("pactivos"),
+            "labtitular": m.get("labtitular"),
+            "cpresc": m.get("cpresc"),
+            "receta": m.get("receta"),
+            "comerc": m.get("comerc"),
+            "dosis": m.get("dosis"),
+            "in_inventory": m.get("nregistro") in local_nregistros,
+        }
+        for m in resultados
+    ]
 
 
 @router.get("/search")
@@ -35,100 +120,28 @@ async def search_medications(
     words = query_term.lower().split()
     cima_term = words[0]  # CIMA only supports single-word search
 
-    # Get medication IDs that the user has lots for
     user_med_ids = {lot.medication_id for lot in db.query(Lot).filter(Lot.user_id == user.id).all()}
 
-    # Search local inventory by name, national_code, or active ingredient
-    # (only medications the user actually has in their inventory)
-    local_meds = (
-        db.query(Medication)
-        .outerjoin(Medication.active_ingredient)
-        .filter(
-            Medication.id.in_(user_med_ids),
-            (
-                (Medication.name.ilike(f"%{query_term}%"))
-                | (Medication.national_code.ilike(f"%{query_term}%"))
-                | (Medication.active_ingredient.has(Medication.active_ingredient.property.mapper.class_.name.ilike(f"%{query_term}%")))
-            ),
-        )
-        .options(selectinload(Medication.active_ingredient))
-        .all()
-    )
-    # If multi-word, also search local by each word
-    if len(words) > 1:
-        for w in words[1:]:
-            extra = (
-                db.query(Medication)
-                .outerjoin(Medication.active_ingredient)
-                .filter(
-                    Medication.id.in_(user_med_ids),
-                    (
-                        (Medication.name.ilike(f"%{w}%"))
-                        | (Medication.active_ingredient.has(Medication.active_ingredient.property.mapper.class_.name.ilike(f"%{w}%")))
-                    ),
-                )
-                .options(selectinload(Medication.active_ingredient))
-                .all()
-            )
-            existing_ids = {m.id for m in local_meds}
-            for m in extra:
-                if m.id not in existing_ids:
-                    local_meds.append(m)
-    local_results = [
-        {
-            "nregistro": m.national_code,
-            "nombre": m.name,
-            "pactivos": m.active_ingredient.name if m.active_ingredient else None,
-            "labtitular": m.laboratory,
-            "dosis": m.dosage,
-            "in_inventory": True,
-            "medication_id": m.id,
-        }
-        for m in local_meds
-    ]
+    local_meds = _search_local_meds(db, user_med_ids, query_term, words[1:])
+    local_results = _format_local_results(local_meds)
 
-    # Search CIMA (single word - CIMA API limitation)
     client = get_cima_client()
     try:
         if nombre:
             data = await client.search_by_name(cima_term, page, page_size)
         else:
             data = await client.search_by_active_ingredient(cima_term, page, page_size)
-    except Exception as exc:
-        logger.warning("CIMA request failed", exc_info=True)
+    except Exception:
+        logger.warning(_CIMA_REQUEST_LOG, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
-            detail="Error consultando CIMA",
+            detail=_CIMA_ERROR_MSG,
         )
 
     local_nregistros = {r["nregistro"] for r in local_results}
     resultados = data.get("resultados", []) or []
-
-    # If multi-word, filter CIMA results to match all words
-    if len(words) > 1:
-        filtered = []
-        for m in resultados:
-            nombre_lower = (m.get("nombre") or "").lower()
-            pactivos_lower = (m.get("pactivos") or "").lower()
-            combined = f"{nombre_lower} {pactivos_lower}"
-            if all(w in combined for w in words):
-                filtered.append(m)
-        resultados = filtered
-
-    cima_results = [
-        {
-            "nregistro": m.get("nregistro"),
-            "nombre": m.get("nombre"),
-            "pactivos": m.get("pactivos"),
-            "labtitular": m.get("labtitular"),
-            "cpresc": m.get("cpresc"),
-            "receta": m.get("receta"),
-            "comerc": m.get("comerc"),
-            "dosis": m.get("dosis"),
-            "in_inventory": m.get("nregistro") in local_nregistros,
-        }
-        for m in resultados
-    ]
+    resultados = _filter_cima_multiword(resultados, words)
+    cima_results = _format_cima_results(resultados, local_nregistros)
 
     return {
         "inventory": local_results,
@@ -139,9 +152,8 @@ async def search_medications(
     }
 
 
-@router.get("/barcode/{cn}")
-async def search_by_cn(cn: str, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    """Search CIMA by a scanned barcode (EAN-13) or a raw CN/nregistro.
+def _normalize_barcode(cn: str) -> str:
+    """Extract the CN (codigo nacional) from an EAN-13 barcode or raw input.
 
     Spanish medication barcodes are EAN-13 with this structure::
 
@@ -156,41 +168,53 @@ async def search_by_cn(cn: str, db: Session = Depends(get_db), user: User = Depe
     digits = ''.join(c for c in cn if c.isdigit())
 
     if len(digits) == 13:
-        # EAN-13: positions 7-12 are the CN
-        cn_clean = digits[6:12]
-    elif len(digits) == 6:
-        # Already a CN
-        cn_clean = digits
-    else:
-        # Could be an nregistro (5-7 digits) or unknown — try as CN first,
-        # then fall back to nregistro lookup if no results.
-        cn_clean = digits
+        return digits[6:12]
+    return digits
+
+
+async def _cima_search_or_raise(client, search_fn, *args) -> dict:
+    """Call a CIMA client method, raising HTTPException on failure."""
+    try:
+        return await search_fn(*args)
+    except Exception:
+        logger.warning(_CIMA_REQUEST_LOG, exc_info=True)
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=_CIMA_ERROR_MSG)
+
+
+def _lookup_user_inventory(db: Session, nregistro: str | None, user_id: str) -> tuple[bool, str | None, int]:
+    """Check whether the user has lots for a medication matching nregistro."""
+    if not nregistro:
+        return False, None, 0
+    cached = (
+        db.query(Medication)
+        .options(selectinload(Medication.lots))
+        .filter(Medication.national_code == nregistro)
+        .first()
+    )
+    if not cached:
+        return False, None, 0
+    user_lots = [lot for lot in cached.lots if lot.user_id == user_id]
+    if not user_lots:
+        return False, None, 0
+    return True, cached.id, sum(lot.quantity for lot in user_lots)
+
+
+@router.get("/barcode/{cn}")
+async def search_by_cn(cn: str, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    cn_clean = _normalize_barcode(cn)
+    digits = ''.join(c for c in cn if c.isdigit())
 
     client = get_cima_client()
     resultados: list = []
 
     if cn_clean:
-        try:
-            data = await client.search_by_cn(cn_clean)
-        except Exception as exc:
-            logger.warning("CIMA request failed", exc_info=True)
-            raise HTTPException(
-                status_code=status.HTTP_502_BAD_GATEWAY,
-                detail="Error consultando CIMA",
-            )
+        data = await _cima_search_or_raise(client, client.search_by_cn, cn_clean)
         resultados = data.get("resultados", []) or []
 
     # Fallback: if nothing found by CN, try the raw input as an nregistro
     # via /medicamento (covers scanned/typed nregistros of any length).
     if not resultados and digits:
-        try:
-            detail = await client.get_medication(digits)
-        except Exception as exc:
-            logger.warning("CIMA request failed", exc_info=True)
-            raise HTTPException(
-                status_code=status.HTTP_502_BAD_GATEWAY,
-                detail="Error consultando CIMA",
-            )
+        detail = await _cima_search_or_raise(client, client.get_medication, digits)
         if detail and "error" not in detail:
             resultados = [detail]
 
@@ -202,26 +226,7 @@ async def search_by_cn(cn: str, db: Session = Depends(get_db), user: User = Depe
 
     med = resultados[0]
     nregistro = str(med.get("nregistro")) if med.get("nregistro") else None
-
-    # Determine whether this user already has the medication in their inventory.
-    # "In inventory" means the user has at least one lot for a medication whose
-    # national_code matches the CIMA nregistro.
-    in_inventory = False
-    medication_id = None
-    total_quantity = 0
-    if nregistro:
-        cached = (
-            db.query(Medication)
-            .options(selectinload(Medication.lots))
-            .filter(Medication.national_code == nregistro)
-            .first()
-        )
-        if cached:
-            user_lots = [lot for lot in cached.lots if lot.user_id == user.id]
-            if user_lots:
-                in_inventory = True
-                medication_id = cached.id
-                total_quantity = sum(lot.quantity for lot in user_lots)
+    in_inventory, medication_id, total_quantity = _lookup_user_inventory(db, nregistro, user.id)
 
     return {
         "nregistro": med.get("nregistro"),
@@ -245,14 +250,7 @@ async def get_medication_detail(nregistro: str, db: Session = Depends(get_db)):
         return json.loads(cached.CIMA_data)
 
     client = get_cima_client()
-    try:
-        data = await client.get_medication(nregistro)
-    except httpx.HTTPStatusError as exc:
-        logger.warning("CIMA request failed", exc_info=True)
-        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Error consultando CIMA")
-    except Exception as exc:
-        logger.warning("CIMA request failed", exc_info=True)
-        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Error consultando CIMA")
+    data = await _cima_search_or_raise(client, client.get_medication, nregistro)
 
     if "error" in data:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Medicamento no encontrado")
