@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useContext, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { apiFetch, clearTokens, getAccessToken, setTokens } from '../api/client'
 import type { TokenResponse, User } from '../api/types'
 
@@ -49,7 +49,7 @@ export function AuthProvider({ children }: { readonly children: ReactNode }) {
     return () => { cancelled = true }
   }, [])
 
-  const login = async (tokens: TokenResponse) => {
+  const login = useCallback(async (tokens: TokenResponse) => {
     await setTokens(tokens)
     setIsAuthenticated(true)
     try {
@@ -58,13 +58,13 @@ export function AuthProvider({ children }: { readonly children: ReactNode }) {
     } catch {
       // Token is valid enough; user info is secondary
     }
-  }
+  }, [])
 
-  const logout = async () => {
+  const logout = useCallback(async () => {
     await clearTokens()
     setIsAuthenticated(false)
     setUser(null)
-  }
+  }, [])
 
   const contextValue = useMemo(
     () => ({ isAuthenticated, user, isAuthLoading, login, logout }),
