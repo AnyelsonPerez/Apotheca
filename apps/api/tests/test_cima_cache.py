@@ -5,7 +5,7 @@ import httpx
 import pytest
 import respx
 
-from apotheca_api.cima import CIMA_BASE_URL, CimaClient
+from apotheca_api.cima import CIMA_BASE_URL, CIMA_SEARCH_CACHE_MAX_ENTRIES, CimaClient
 from apotheca_api.config import settings
 
 
@@ -92,6 +92,31 @@ class TestSearchCache:
         await asyncio.sleep(0.03)
         await client.search_by_name("ibuprofeno")
         assert len(calls) == 2
+
+    async def test_cache_evicts_oldest_entry_when_more_than_256_entries(self, monkeypatch):
+        calls = []
+
+        async def fake_get(self, path, params):
+            calls.append(dict(params))
+            return _payload()
+
+        monkeypatch.setattr(CimaClient, "_get", fake_get)
+        client = CimaClient()
+        newest_term = f"term-{CIMA_SEARCH_CACHE_MAX_ENTRIES}"
+
+        for i in range(CIMA_SEARCH_CACHE_MAX_ENTRIES + 1):
+            await client.search_by_name(f"term-{i}")
+
+        assert len(calls) == CIMA_SEARCH_CACHE_MAX_ENTRIES + 1
+        assert len(client._cache) == CIMA_SEARCH_CACHE_MAX_ENTRIES
+        assert ("name", "term-0", 1, 25) not in client._cache
+        assert ("name", newest_term, 1, 25) in client._cache
+
+        # The evicted term must hit upstream again; the newest stays cached.
+        await client.search_by_name("term-0")
+        await client.search_by_name(newest_term)
+        assert len(calls) == CIMA_SEARCH_CACHE_MAX_ENTRIES + 2
+        assert calls[-1]["nombre"] == "term-0"
 
     async def test_no_data_response_is_not_cached(self, monkeypatch):
         calls = []
@@ -202,6 +227,44 @@ class TestSharedHttpClient:
 
         # aclose is idempotent
         await client.aclose()
+
+    @respx.mock
+    async def test_aclose_is_idempotent_and_client_can_be_recreated(self, monkeypatch):
+        from apotheca_api import cima as cima_module
+
+        real_client_cls = httpx.AsyncClient
+        created = []
+
+        def tracking_client(*args, **kwargs):
+            created.append(kwargs)
+            return real_client_cls(*args, **kwargs)
+
+        monkeypatch.setattr(cima_module.httpx, "AsyncClient", tracking_client)
+        route = respx.get(f"{CIMA_BASE_URL}/medicamentos").mock(
+            return_value=httpx.Response(200, json=_payload())
+        )
+        client = CimaClient()
+
+        await client.search_by_name("ibuprofeno")
+        first = client._client
+        assert isinstance(first, real_client_cls)
+
+        await client.aclose()
+        assert first.is_closed
+        await client.aclose()
+        assert client._client is None
+        assert len(created) == 1  # closing twice does not create another client
+
+        await client.search_by_name("paracetamol")
+        second = client._client
+        assert isinstance(second, real_client_cls)
+        assert second is not first
+        assert not second.is_closed
+        assert len(created) == 2
+        assert route.call_count == 2
+
+        await client.aclose()
+        assert second.is_closed
 
 
 async def test_lifespan_closes_shared_client(monkeypatch):

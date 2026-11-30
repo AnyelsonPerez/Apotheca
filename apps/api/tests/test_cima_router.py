@@ -186,6 +186,84 @@ class TestCimaBarcode:
         assert body["nregistro"] == "12345"
         assert body["in_inventory"] is False
 
+    def test_barcode_cn_success_does_not_fall_back(
+        self, seeded_client, auth_headers, patch_cima, mock_cima_search_response
+    ):
+        """A successful CN lookup uses the first result without an nregistro fallback."""
+        cn_calls = []
+        fallback_calls = []
+
+        async def recording_search_by_cn(cn):
+            cn_calls.append(cn)
+            return mock_cima_search_response
+
+        async def unexpected_fallback(nregistro):
+            fallback_calls.append(nregistro)
+            return {"error": "should not be called"}
+
+        patch_cima.search_by_cn = recording_search_by_cn
+        patch_cima.get_medication = unexpected_fallback
+
+        # EAN-13: CN is digits[6:12] -> "679489".
+        res = seeded_client.get("/api/cima/barcode/8470006794890", headers=auth_headers)
+
+        assert res.status_code == 200
+        assert cn_calls == ["679489"]
+        assert fallback_calls == []
+        body = res.json()
+        assert body["nregistro"] == "12345"
+        assert body["nombre"] == "Ibuprofeno Test 400mg"
+        assert body["in_inventory"] is False
+
+    def test_barcode_nregistro_fallback_uses_raw_digits(self, seeded_client, auth_headers, patch_cima):
+        """Empty CN results fall back to /medicamento with the unmodified input."""
+        patch_cima._search = {"resultados": [], "totalResultados": 0, "pagina": 1, "tamPagina": 25}
+        looked_up = []
+
+        async def recording_get_medication(nregistro):
+            looked_up.append(nregistro)
+            return {"nregistro": "12345", "nombre": "Fallback Med"}
+
+        patch_cima.get_medication = recording_get_medication
+
+        res = seeded_client.get("/api/cima/barcode/12345", headers=auth_headers)
+
+        assert res.status_code == 200
+        assert looked_up == ["12345"]
+        body = res.json()
+        assert body["nregistro"] == "12345"
+        assert body["nombre"] == "Fallback Med"
+
+    def test_barcode_404_when_cn_and_fallback_have_no_results(self, seeded_client, auth_headers, patch_cima):
+        patch_cima._search = {"resultados": [], "totalResultados": 0, "pagina": 1, "tamPagina": 25}
+        patch_cima._med = {"error": "Not found"}
+
+        res = seeded_client.get("/api/cima/barcode/999999", headers=auth_headers)
+
+        assert res.status_code == 404
+        assert "999999" in res.json()["detail"]
+
+    def test_barcode_without_digits_returns_404_without_upstream_calls(
+        self, seeded_client, auth_headers, patch_cima
+    ):
+        calls = []
+
+        async def recording_search_by_cn(cn):
+            calls.append(("cn", cn))
+            return {}
+
+        async def recording_get_medication(nregistro):
+            calls.append(("detail", nregistro))
+            return {}
+
+        patch_cima.search_by_cn = recording_search_by_cn
+        patch_cima.get_medication = recording_get_medication
+
+        res = seeded_client.get("/api/cima/barcode/no-digits", headers=auth_headers)
+
+        assert res.status_code == 404
+        assert calls == []
+
 
 class TestCimaMedicationDetail:
     def test_detail_requires_auth(self, client):
@@ -279,6 +357,57 @@ class TestCimaErrorResponseSanitization:
                 SECRET_DETAIL,
                 request=httpx.Request("GET", "https://cima.example/medicamento"),
                 response=httpx.Response(502),
+            )
+
+        patch_cima.get_medication = raise_error
+        res = seeded_client.get("/api/cima/12345", headers=auth_headers)
+
+        assert res.status_code == 502
+        assert res.json() == {"detail": "Error consultando CIMA"}
+        assert SECRET_DETAIL not in res.text
+
+    def test_barcode_cn_http_status_error_returns_sanitized_502(self, seeded_client, auth_headers, patch_cima):
+        async def raise_error(cn):
+            raise httpx.HTTPStatusError(
+                SECRET_DETAIL,
+                request=httpx.Request("GET", "https://cima.example/medicamentos"),
+                response=httpx.Response(503),
+            )
+
+        patch_cima.search_by_cn = raise_error
+        res = seeded_client.get("/api/cima/barcode/679489", headers=auth_headers)
+
+        assert res.status_code == 502
+        assert res.json() == {"detail": "Error consultando CIMA"}
+        assert SECRET_DETAIL not in res.text
+
+    def test_barcode_fallback_http_status_error_returns_sanitized_502(
+        self, seeded_client, auth_headers, patch_cima
+    ):
+        patch_cima._search = {"resultados": [], "totalResultados": 0, "pagina": 1, "tamPagina": 25}
+
+        async def raise_error(nregistro):
+            raise httpx.HTTPStatusError(
+                SECRET_DETAIL,
+                request=httpx.Request("GET", "https://cima.example/medicamento"),
+                response=httpx.Response(500),
+            )
+
+        patch_cima.get_medication = raise_error
+        res = seeded_client.get("/api/cima/barcode/12345", headers=auth_headers)
+
+        assert res.status_code == 502
+        assert res.json() == {"detail": "Error consultando CIMA"}
+        assert SECRET_DETAIL not in res.text
+
+    def test_detail_http_status_error_maps_any_upstream_status_to_sanitized_502(
+        self, seeded_client, auth_headers, patch_cima
+    ):
+        async def raise_error(nregistro):
+            raise httpx.HTTPStatusError(
+                SECRET_DETAIL,
+                request=httpx.Request("GET", "https://cima.example/medicamento"),
+                response=httpx.Response(503),
             )
 
         patch_cima.get_medication = raise_error
