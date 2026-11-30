@@ -5,6 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from apotheca_api.cima import get_cima_client
 from apotheca_api.database import get_db
 from apotheca_api.routers import alerts, auth, cima, inventory, settings
 
@@ -18,6 +19,7 @@ async def lifespan(app: FastAPI):
     finally:
         db.close()
     yield
+    await get_cima_client().aclose()
 
 
 app = FastAPI(

@@ -26,6 +26,7 @@ class Settings(BaseSettings):
 
     cima_base_url: str = "https://cima.aemps.es/cima/rest"
     cima_timeout: float = 15.0
+    cima_search_cache_ttl_seconds: float = 300.0
 
     @property
     def database_url(self) -> str:
@@ -33,3 +34,5 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
+
+
