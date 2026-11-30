@@ -33,6 +33,16 @@ function formatLocalDate(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
+function formatLotDose(lot: Lot): string {
+  if (!lot.daily_dose) return '—';
+  const parts = [`${lot.daily_dose}/día`];
+  if (lot.treatment_days) parts.push(` × ${lot.treatment_days}d`);
+  if (lot.effective_quantity != null && lot.effective_quantity !== lot.quantity) {
+    parts.push(` (quedan ${lot.effective_quantity})`);
+  }
+  return parts.join('');
+}
+
 export function InventoryPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const filter: FilterType = searchParams.get('filter') === 'expiry' || searchParams.get('filter') === 'depletion'
@@ -117,9 +127,8 @@ export function InventoryPage() {
 
   if (isLoading) return <Text c="dimmed">Cargando…</Text>
 
-  const alertedLotIds = filter === 'all'
-    ? new Set<string>()
-    : new Set((filter === 'expiry' ? alerts?.expiry : alerts?.depletion)?.map((a) => a.lot_id) ?? [])
+  const relevantAlerts = filter === 'expiry' ? alerts?.expiry : alerts?.depletion;
+  const alertedLotIds = new Set(relevantAlerts?.map((a) => a.lot_id) ?? []);
 
   const visibleInventory = (inventory ?? []).filter((med) =>
     filter === 'all' ? true : med.lots.some((lot) => alertedLotIds.has(lot.id)),
@@ -175,9 +184,7 @@ export function InventoryPage() {
             <Table.Td></Table.Td>
             <Table.Td><Badge size="xs" variant="light">{lot.quantity}</Badge></Table.Td>
             <Table.Td>
-              {lot.daily_dose
-                ? `${lot.daily_dose}/día${lot.treatment_days ? ` × ${lot.treatment_days}d` : ''}${lot.effective_quantity != null && lot.effective_quantity !== lot.quantity ? ` (quedan ${lot.effective_quantity})` : ''}`
-                : '—'}
+              {formatLotDose(lot)}
             </Table.Td>
             <Table.Td>
               <Group gap="xs">

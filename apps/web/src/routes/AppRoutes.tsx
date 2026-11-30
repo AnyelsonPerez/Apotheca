@@ -8,13 +8,13 @@ import { SearchPage } from '../pages/SearchPage'
 import { SettingsPage } from '../pages/SettingsPage'
 import { MainLayout } from '../components/MainLayout'
 
-function ProtectedRoute({ children }: { children: React.ReactNode }) {
+function ProtectedRoute({ children }: { readonly children: React.ReactNode }) {
   const { isAuthenticated } = useAuth()
   if (!isAuthenticated) return <Navigate to="/login" replace />
   return <MainLayout>{children}</MainLayout>
 }
 
-function PublicOnlyRoute({ children }: { children: React.ReactNode }) {
+function PublicOnlyRoute({ children }: { readonly children: React.ReactNode }) {
   const { isAuthenticated } = useAuth()
   if (isAuthenticated) return <Navigate to="/" replace />
   return <>{children}</>
