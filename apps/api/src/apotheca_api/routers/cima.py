@@ -116,7 +116,10 @@ async def search_medications(
         )
 
     query_term = nombre or pactivos
-    assert query_term is not None  # narrowing: at least one is set (checked above)
+    # nombre or pactivos is guaranteed non-None because we raised above if both are falsy,
+    # but the type checker cannot infer that from the `or` expression alone.
+    if query_term is None:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Debe indicar 'nombre' o 'pactivos'")
     words = query_term.lower().split()
     cima_term = words[0]  # CIMA only supports single-word search
 
