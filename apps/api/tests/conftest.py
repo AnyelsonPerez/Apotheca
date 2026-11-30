@@ -34,8 +34,11 @@ def db_engine():
 
 
 @pytest.fixture
-def db_session(db_engine) -> Generator[Session, None, None]:
+def db_session(db_engine, monkeypatch) -> Generator[Session, None, None]:
     TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=db_engine)
+    # Background tasks create their own session; point them at the test database too.
+    from apotheca_api.routers import alerts
+    monkeypatch.setattr(alerts, "SessionLocal", TestingSessionLocal)
     session = TestingSessionLocal()
     seed_settings(session)
     try:
