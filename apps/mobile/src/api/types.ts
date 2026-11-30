@@ -85,7 +85,7 @@ export interface CimaSearchResult {
   pactivos: string
   labtitular: string
   dosis: string
-  cpresc: string
+  cpresc: string | null
   receta?: boolean
   in_inventory?: boolean
   medication_id?: string
