@@ -51,6 +51,7 @@ class MedicationResponse(BaseModel):
     laboratory: str | None = None
     dosage: str | None = None
     prescription: bool
+    cpresc: str | None = None
     active_ingredient_name: str | None = None
     presentation_name: str | None = None
     lots: list[LotResponse] = []

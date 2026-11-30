@@ -123,8 +123,8 @@ export function SearchPage() {
                   En inventario
                 </Badge>
               )}
-              {r.cpresc && r.cpresc !== 'Sin Receta' && (
-                <Badge size="xs" variant="light" color="red">Con receta</Badge>
+              {(r.receta || (r.cpresc && r.cpresc !== 'Sin Receta')) && (
+                <Badge size="xs" variant="light" color="red">{r.receta ? 'Con receta' : r.cpresc}</Badge>
               )}
             </Group>
             {r.pactivos && <Text size="xs" c="dimmed">{r.pactivos}</Text>}
