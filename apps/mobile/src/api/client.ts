@@ -5,16 +5,18 @@ const TOKEN_KEY = 'apotheca_token'
 const REFRESH_KEY = 'apotheca_refresh'
 const API_URL_KEY = 'apotheca_api_url'
 
+const PROD_API_URL = 'https://10.0.2.2:8000/api'
+
 const DEFAULT_API_URL = __DEV__
-  ? 'http://10.0.2.2:8000/api' // Android emulator -> host localhost (vite dev or uvicorn)
-  : 'http://10.0.2.2:8000/api'
+  ? 'http://10.0.2.2:8000/api' // Android emulator -> host localhost (uvicorn dev)
+  : PROD_API_URL
 
 const API_SUFFIX = '/api'
 
 /** Normalise a user-entered server URL: strip trailing slashes, append /api if missing. */
 export function normaliseApiUrl(raw: string): string {
   const clean = raw.trim().replace(/\/+$/, '')
-  if (!/^https?:\/\//i.test(clean)) throw new Error('URL inválida: debe empezar por http:// o https://')
+  if (!/^(https?):\/\//i.test(clean)) throw new Error('URL inválida: debe empezar por http:// o https://')
   // Append /api if the user hasn't already
   if (/\/api$/i.test(clean)) return clean
   return clean + API_SUFFIX
@@ -55,7 +57,7 @@ export async function getStoredApiUrl(): Promise<string | null> {
 
 export function clearApiUrl(): void {
   cachedApiUrl = null
-  AsyncStorage.removeItem(API_URL_KEY)
+  void AsyncStorage.removeItem(API_URL_KEY)
 }
 
 export function onApiUrlChange(cb: (url: string | null) => void): () => void {

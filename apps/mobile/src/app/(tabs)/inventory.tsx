@@ -1,5 +1,5 @@
 import { View, FlatList, StyleSheet, Alert } from 'react-native';
-import { Card, Title, Paragraph, Button, Chip, IconButton, Portal } from 'react-native-paper';
+import { Card, Text as PaperText, Button, Chip, IconButton, Portal } from 'react-native-paper';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, useMemo } from 'react';
 import * as Haptics from 'expo-haptics';
@@ -69,6 +69,18 @@ export default function InventoryScreen() {
     return { text: `Caduca ${formatted}` };
   };
 
+  const formatLotText = (lot: Lot, lotIndex: number) => {
+    let text = `Lote #${lotIndex + 1} — ${lot.quantity} u`;
+    if (lot.daily_dose) {
+      text += ` — ${lot.daily_dose}/día`;
+      if (lot.treatment_days) text += ` × ${lot.treatment_days}d`;
+      if (lot.effective_quantity != null && lot.effective_quantity !== lot.quantity) {
+        text += ` (quedan ${lot.effective_quantity})`;
+      }
+    }
+    return text;
+  };
+
   const sortedInventory = useMemo(() => {
     if (!inventory) return [];
     return [...inventory].sort((a, b) => a.name.localeCompare(b.name, 'es'));
@@ -85,40 +97,36 @@ export default function InventoryScreen() {
         keyExtractor={(item) => item.id}
         refreshing={isLoading}
         onRefresh={() => refetch()}
-        ListEmptyComponent={<Paragraph style={styles.empty}>Sin medicamentos. Usa Buscar o Escanear para añadir.</Paragraph>}
+        ListEmptyComponent={<PaperText variant="bodyMedium" style={styles.empty}>Sin medicamentos. Usa Buscar o Escanear para añadir.</PaperText>}
         renderItem={({ item }) => (
           <Card style={styles.card}>
             <Card.Content>
               <View style={styles.cardHeader}>
                 <View style={{ flex: 1 }}>
-                  <Title numberOfLines={2} style={styles.name}>{item.name}</Title>
-                  <Paragraph numberOfLines={1}>{item.active_ingredient_name ?? '—'}</Paragraph>
+                  <PaperText variant="titleLarge" numberOfLines={2} style={styles.name}>{item.name}</PaperText>
+                  <PaperText variant="bodyMedium" numberOfLines={1}>{item.active_ingredient_name ?? '—'}</PaperText>
                 </View>
                 <Chip mode="outlined">{item.total_quantity}</Chip>
                 <IconButton icon="delete" iconColor={BrandColors.danger} onPress={() => confirmDeleteMed(item.id, item.name)} />
               </View>
               {item.lots.map((lot, lotIndex) => {
                 const expiry = formatExpiry(lot);
+                const lotText = formatLotText(lot, lotIndex);
                 return (
                   <View key={lot.id} style={styles.lotRow}>
                     <View style={styles.lotInfo}>
-                      <Paragraph style={styles.lotText}>
-                        Lote #{lotIndex + 1} — {lot.quantity} u
-                        {lot.daily_dose
-                          ? ` — ${lot.daily_dose}/día${lot.treatment_days ? ` × ${lot.treatment_days}d` : ''}${lot.effective_quantity != null && lot.effective_quantity !== lot.quantity ? ` (quedan ${lot.effective_quantity})` : ''}`
-                          : ''}
-                      </Paragraph>
+                      <PaperText variant="bodyMedium" style={styles.lotText}>{lotText}</PaperText>
                       {expiry && (
-                        <Paragraph style={[
+                        <PaperText variant="bodyMedium" style={[
                           styles.lotExpiry,
                           expiry.urgent && styles.lotExpiryUrgent,
                           expiry.warning && styles.lotExpiryWarning,
                         ]}>
                           {expiry.text}
-                        </Paragraph>
+                        </PaperText>
                       )}
                       {!expiry && (
-                        <Paragraph style={styles.lotExpiry}>Sin fecha de caducidad</Paragraph>
+                        <PaperText variant="bodyMedium" style={styles.lotExpiry}>Sin fecha de caducidad</PaperText>
                       )}
                     </View>
                     <IconButton

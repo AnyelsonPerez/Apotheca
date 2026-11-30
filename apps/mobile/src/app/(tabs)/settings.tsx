@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { View, ScrollView, StyleSheet } from 'react-native';
-import { Card, Title, TextInput, Button, Paragraph } from 'react-native-paper';
+import { Card, Text as PaperText, TextInput, Button } from 'react-native-paper';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import * as Haptics from 'expo-haptics';
 import { apiFetch, getApiUrl, setApiUrl } from '@/api/client';
@@ -103,7 +103,7 @@ export default function SettingsScreen() {
       <ScrollView style={styles.container}>
         <Card style={styles.card}>
           <Card.Content>
-            <Title>URL de la API</Title>
+            <PaperText variant="titleLarge">URL de la API</PaperText>
             <TextInput
               label="URL del servidor (http://IP_O_HOST)"
               value={apiUrl}
@@ -127,20 +127,20 @@ export default function SettingsScreen() {
             </Button>
 
             {apiUrlError.length > 0 && (
-              <Paragraph style={styles.error}>{apiUrlError}</Paragraph>
+              <PaperText variant="bodyMedium" style={styles.error}>{apiUrlError}</PaperText>
             )}
 
-            <Paragraph style={styles.help}>
+            <PaperText variant="bodyMedium" style={styles.help}>
               Introduce solo la IP o dominio de tu servidor (ej: http://192.168.50.8).
               La app añade /api automáticamente y verifica la conexión.
-            </Paragraph>
+            </PaperText>
           </Card.Content>
         </Card>
 
         <Card style={styles.card}>
           <Card.Content>
-            <Title>Ajustes</Title>
-            {isLoading && <Paragraph style={styles.loading}>Cargando…</Paragraph>}
+            <PaperText variant="titleLarge">Ajustes</PaperText>
+            {isLoading && <PaperText variant="bodyMedium" style={styles.loading}>Cargando…</PaperText>}
             {isError && !settings && (
               <ErrorView message="No se pudieron cargar los ajustes" onRetry={() => refetch()} />
             )}

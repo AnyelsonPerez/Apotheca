@@ -1,6 +1,6 @@
 import { useState, useMemo, useCallback, useRef, useEffect } from 'react';
 import { View, FlatList, StyleSheet } from 'react-native';
-import { Card, Title, Paragraph, Button, Chip, Searchbar } from 'react-native-paper';
+import { Card, Text as PaperText, Button, Chip, Searchbar } from 'react-native-paper';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import * as Haptics from 'expo-haptics';
 import { apiFetch } from '@/api/client';
@@ -159,20 +159,22 @@ export default function SearchScreen() {
             return (
               <Card style={styles.card}>
                 <Card.Content>
-                  <Title numberOfLines={2} style={styles.name}>{item.nombre}</Title>
-                  <Paragraph numberOfLines={1}>{item.pactivos}</Paragraph>
+                  <PaperText variant="titleLarge" numberOfLines={2} style={styles.name}>{item.nombre}</PaperText>
+                  <PaperText variant="bodyMedium" numberOfLines={1}>{item.pactivos}</PaperText>
                   <View style={styles.row}>
                     <Chip mode="outlined" style={styles.chip}>{item.nregistro}</Chip>
                     {(item.receta || (item.cpresc && item.cpresc !== 'Sin Receta')) && (
                       <Chip mode="outlined" style={[styles.chip, styles.prescChip]}>{item.receta ? 'Con receta' : item.cpresc}</Chip>
                     )}
-                    {alreadyAdded ? (
-                      <Chip mode="outlined" style={[styles.chip, styles.addedChip]} textStyle={styles.addedChipText}>En inventario</Chip>
-                    ) : item.source === 'inventory' ? (
-                      <Chip mode="outlined" style={[styles.chip, styles.sourceChip]} textStyle={styles.sourceChipText}>Inventario</Chip>
-                    ) : (
-                      <Chip mode="outlined" style={[styles.chip, styles.cimaChip]} textStyle={styles.cimaChipText}>CIMA</Chip>
-                    )}
+                    {(() => {
+                      if (alreadyAdded) {
+                        return <Chip mode="outlined" style={[styles.chip, styles.addedChip]} textStyle={styles.addedChipText}>En inventario</Chip>;
+                      }
+                      if (item.source === 'inventory') {
+                        return <Chip mode="outlined" style={[styles.chip, styles.sourceChip]} textStyle={styles.sourceChipText}>Inventario</Chip>;
+                      }
+                      return <Chip mode="outlined" style={[styles.chip, styles.cimaChip]} textStyle={styles.cimaChipText}>CIMA</Chip>;
+                    })()}
                   </View>
                 </Card.Content>
                 <Card.Actions>
@@ -194,13 +196,13 @@ export default function SearchScreen() {
           }}
           ListEmptyComponent={
             debouncedQuery.length >= 2 && !isFetching && !isTyping ? (
-              <Paragraph style={styles.empty}>Sin resultados para &ldquo;{debouncedQuery}&rdquo;</Paragraph>
+              <PaperText variant="bodyMedium" style={styles.empty}>Sin resultados para &ldquo;{debouncedQuery}&rdquo;</PaperText>
             ) : undefined
           }
           ListFooterComponent={
             isFetching && page > 1 ? (
-              <View style={styles.footerLoader}><Paragraph style={styles.footerText}>Cargando más…</Paragraph></View>
-            ) : <View />
+              <View style={styles.footerLoader}><PaperText variant="bodyMedium" style={styles.footerText}>Cargando más…</PaperText></View>
+            ) : <View/>
           }
         />
       )}

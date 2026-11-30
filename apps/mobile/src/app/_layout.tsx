@@ -15,14 +15,14 @@ const queryClient = new QueryClient({
   },
 });
 
-function AuthGate({ children }: { children: React.ReactNode }) {
+function AuthGate({ children }: { readonly children: React.ReactNode }) {
   const { isAuthenticated, isAuthLoading } = useAuth();
   const segments = useSegments();
   const router = useRouter();
   const [serverConfigured, setServerConfigured] = useState<boolean | null>(null);
 
   useEffect(() => {
-    hasServerUrl().then(setServerConfigured);
+    hasServerUrl().then(setServerConfigured).catch(() => {});
   }, []);
 
   const inAuthGroup = segments[0] === 'login';

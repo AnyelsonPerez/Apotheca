@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { View, StyleSheet, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
-import { TextInput, Button, Text, Title, useTheme, Paragraph } from 'react-native-paper';
+import { TextInput, Button, Text, useTheme } from 'react-native-paper';
 import { useMutation } from '@tanstack/react-query';
 import { apiFetch, setTokens } from '@/api/client';
 import type { TokenResponse } from '@/api/types';
@@ -42,8 +42,8 @@ export default function LoginScreen() {
     },
     onSuccess: (tokens) => {
       if (tokens) {
-        setTokens(tokens)
-        login(tokens)
+        void setTokens(tokens)
+        void login(tokens)
       }
     },
     onError: (err) => setError(String(err.message)),
@@ -130,7 +130,7 @@ export default function LoginScreen() {
     >
       <ScrollView contentContainerStyle={styles.scroll}>
         <View style={styles.form}>
-          <Title style={styles.title}>Apotheca</Title>
+          <Text variant="titleLarge" style={styles.title}>Apotheca</Text>
           <Text style={styles.subtitle}>{getTitle()}</Text>
 
           {mode === 'register' && (
@@ -174,10 +174,10 @@ export default function LoginScreen() {
 
           {mode === 'reset' && resetSent && !resetDone && (
             <>
-              <Paragraph style={styles.resetInfo}>
+              <Text variant="bodyMedium" style={styles.resetInfo}>
                 Si el email está registrado, se ha enviado un código de recuperación.
                 Introdúcelo abajo con tu nueva contraseña.
-              </Paragraph>
+              </Text>
               <TextInput
                 label="Código de recuperación"
                 value={resetToken}
@@ -205,7 +205,7 @@ export default function LoginScreen() {
           )}
 
           {mode === 'reset' && resetDone && (
-            <Paragraph style={styles.resetDone}>¡Contraseña actualizada! Redirigiendo al login…</Paragraph>
+            <Text variant="bodyMedium" style={styles.resetDone}>¡Contraseña actualizada! Redirigiendo al login…</Text>
           )}
 
           {error ? <Text style={styles.error}>{error}</Text> : null}

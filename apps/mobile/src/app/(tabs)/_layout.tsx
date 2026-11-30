@@ -1,5 +1,5 @@
 import { Tabs } from 'expo-router';
-import { View, Text } from 'react-native';
+import { View, Text, type ColorValue } from 'react-native';
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useQuery } from '@tanstack/react-query';
 import { apiFetch } from '@/api/client';
@@ -19,6 +19,31 @@ function AlertBadge() {
       <Text style={badgeStyles.text}>{count > 9 ? '9+' : count}</Text>
     </View>
   );
+}
+
+function HomeTabIcon({ color }: { readonly color: ColorValue }) {
+  return (
+    <View>
+      <AlertBadge />
+      <MaterialCommunityIcons name="home" size={24} color={color} />
+    </View>
+  );
+}
+
+function SearchTabIcon({ color }: { readonly color: ColorValue }) {
+  return <MaterialCommunityIcons name="magnify" size={24} color={color} />;
+}
+
+function ScannerTabIcon({ color }: { readonly color: ColorValue }) {
+  return <MaterialCommunityIcons name="barcode-scan" size={24} color={color} />;
+}
+
+function InventoryTabIcon({ color }: { readonly color: ColorValue }) {
+  return <MaterialCommunityIcons name="pill" size={24} color={color} />;
+}
+
+function SettingsTabIcon({ color }: { readonly color: ColorValue }) {
+  return <MaterialCommunityIcons name="cog" size={24} color={color} />;
 }
 
 const badgeStyles = {
@@ -50,40 +75,35 @@ export default function TabLayout() {
         name="index"
         options={{
           title: 'Inicio',
-          tabBarIcon: ({ color }) => (
-            <View>
-              <AlertBadge />
-              <MaterialCommunityIcons name="home" size={24} color={color} />
-            </View>
-          ),
+          tabBarIcon: ({ color }) => <HomeTabIcon color={color} />,
         }}
       />
       <Tabs.Screen
         name="search"
         options={{
           title: 'Buscar',
-          tabBarIcon: ({ color }) => <MaterialCommunityIcons name="magnify" size={24} color={color} />,
+          tabBarIcon: ({ color }) => <SearchTabIcon color={color} />,
         }}
       />
       <Tabs.Screen
         name="scanner"
         options={{
           title: 'Escanear',
-          tabBarIcon: ({ color }) => <MaterialCommunityIcons name="barcode-scan" size={24} color={color} />,
+          tabBarIcon: ({ color }) => <ScannerTabIcon color={color} />,
         }}
       />
       <Tabs.Screen
         name="inventory"
         options={{
           title: 'Inventario',
-          tabBarIcon: ({ color }) => <MaterialCommunityIcons name="pill" size={24} color={color} />,
+          tabBarIcon: ({ color }) => <InventoryTabIcon color={color} />,
         }}
       />
       <Tabs.Screen
         name="settings"
         options={{
           title: 'Ajustes',
-          tabBarIcon: ({ color }) => <MaterialCommunityIcons name="cog" size={24} color={color} />,
+          tabBarIcon: ({ color }) => <SettingsTabIcon color={color} />,
         }}
       />
     </Tabs>

@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { apiFetch, clearTokens, getAccessToken, setTokens } from '../api/client'
 import type { TokenResponse, User } from '../api/types'
 
@@ -18,7 +18,7 @@ const AuthContext = createContext<AuthContextValue>({
   logout: async () => {},
 })
 
-export function AuthProvider({ children }: { children: ReactNode }) {
+export function AuthProvider({ children }: { readonly children: ReactNode }) {
   const [isAuthenticated, setIsAuthenticated] = useState(false)
   const [user, setUser] = useState<User | null>(null)
   const [isAuthLoading, setIsAuthLoading] = useState(true)
@@ -45,7 +45,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } finally {
         if (!cancelled) setIsAuthLoading(false)
       }
-    })
+    }).catch(() => { if (!cancelled) setIsAuthLoading(false) })
     return () => { cancelled = true }
   }, [])
 
@@ -66,8 +66,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null)
   }
 
+  const contextValue = useMemo(
+    () => ({ isAuthenticated, user, isAuthLoading, login, logout }),
+    [isAuthenticated, user, isAuthLoading, login, logout],
+  )
+
   return (
-    <AuthContext.Provider value={{ isAuthenticated, user, isAuthLoading, login, logout }}>
+    <AuthContext.Provider value={contextValue}>
       {children}
     </AuthContext.Provider>
   )
