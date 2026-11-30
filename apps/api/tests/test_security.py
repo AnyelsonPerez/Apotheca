@@ -9,6 +9,7 @@ from apotheca_api.security import (
     create_refresh_token,
     decode_token,
     hash_password,
+    hash_token,
     verify_password,
 )
 
@@ -59,6 +60,8 @@ class TestRefreshTokens:
         payload = decode_token(token)
         assert payload["sub"] == user_id
         assert payload["type"] == "refresh"
+        assert "jti" in payload
+        assert payload["jti"]
         assert "iat" in payload
         assert "exp" in payload
 
@@ -68,6 +71,19 @@ class TestRefreshTokens:
         access_lifetime = access["exp"] - access["iat"]
         refresh_lifetime = refresh["exp"] - refresh["iat"]
         assert refresh_lifetime > access_lifetime
+
+
+class TestHashToken:
+    def test_hash_token_is_stable_sha256_hex(self):
+        raw = "my-token"
+        h1 = hash_token(raw)
+        h2 = hash_token(raw)
+        assert h1 == h2
+        assert len(h1) == 64
+        assert all(c in "0123456789abcdef" for c in h1)
+
+    def test_hash_token_differs_for_different_inputs(self):
+        assert hash_token("a") != hash_token("b")
 
 
 class TestTokenTampering:
