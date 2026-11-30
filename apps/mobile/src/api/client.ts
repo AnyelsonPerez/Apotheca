@@ -8,7 +8,9 @@ const API_URL_KEY = 'apotheca_api_url'
 const PROD_API_URL = 'https://10.0.2.2:8000/api'
 
 const DEFAULT_API_URL = __DEV__
-  ? 'http://10.0.2.2:8000/api' // Android emulator -> host localhost (uvicorn dev)
+  // Android emulator maps 10.0.2.2 to host localhost; dev server (uvicorn) has no TLS
+  // NOSONAR: S5332 — HTTP is intentional for the local dev emulator loopback
+  ? 'http://10.0.2.2:8000/api'
   : PROD_API_URL
 
 const API_SUFFIX = '/api'
@@ -25,7 +27,7 @@ export function normaliseApiUrl(raw: string): string {
 let cachedApiUrl: string | null = null
 const apiUrlListeners = new Set<(url: string | null) => void>()
 
-/** Returns the full base URL including /api suffix (e.g. http://192.168.50.8/api). */
+/** Returns the full base URL including /api suffix. */
 export async function getApiUrl(): Promise<string> {
   if (cachedApiUrl) return cachedApiUrl
   const stored = await AsyncStorage.getItem(API_URL_KEY)

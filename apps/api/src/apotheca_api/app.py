@@ -38,6 +38,7 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
+        # NOSONAR: S5332 — HTTP dev origins for local Vite dev server
         "http://localhost:5173",
         "http://127.0.0.1:5173",
         "https://apotheca.anyelson.mywire.org",
