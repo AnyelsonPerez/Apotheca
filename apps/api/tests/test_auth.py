@@ -345,6 +345,33 @@ class TestPasswordReset:
             "password": "newpassword123",
         }).status_code == 200
 
+    def test_confirm_reset_rejects_token_consumed_during_verification(self, seeded_client, db_session, monkeypatch):
+        from apotheca_api.routers import auth as auth_router
+
+        monkeypatch.setattr(settings, "debug", True)
+        raw_token = seeded_client.post("/api/auth/password-reset", json={"email": "test@example.com"}).json()["dev_token"]
+        real_verify = auth_router.verify_password
+
+        def consume_during_verify(password, password_hash):
+            row = (
+                db_session.query(PasswordResetToken)
+                .filter(PasswordResetToken.token_lookup_hash == hash_token(password))
+                .first()
+            )
+            assert row is not None
+            row.used_at = datetime.now(timezone.utc)
+            db_session.commit()
+            return real_verify(password, password_hash)
+
+        monkeypatch.setattr(auth_router, "verify_password", consume_during_verify)
+
+        res = seeded_client.post("/api/auth/password-reset/confirm", json={
+            "token": raw_token,
+            "new_password": "newpassword123",
+        })
+        assert res.status_code == 400
+        assert res.json()["detail"] == "Invalid or expired token"
+
     def test_confirm_reset_with_invalid_token(self, seeded_client):
         res = seeded_client.post("/api/auth/password-reset/confirm", json={
             "token": "invalid-token",

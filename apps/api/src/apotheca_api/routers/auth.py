@@ -204,6 +204,18 @@ def confirm_password_reset(payload: PasswordResetConfirm, db: Session = Depends(
     if not matching:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid or expired token")
 
+    # Claim the token atomically so concurrent confirmations cannot both succeed.
+    claimed = (
+        db.query(PasswordResetToken)
+        .filter(
+            PasswordResetToken.id == matching.id,
+            PasswordResetToken.used_at.is_(None),
+        )
+        .update({PasswordResetToken.used_at: now}, synchronize_session=False)
+    )
+    if claimed == 0:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid or expired token")
+
     user = db.query(User).filter(User.id == matching.user_id).first()
     if not user:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="User not found")
