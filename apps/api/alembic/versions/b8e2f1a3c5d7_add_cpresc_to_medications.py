@@ -1,7 +1,7 @@
 """add cpresc column to medications
 
 Revision ID: b8e2f1a3c5d7
-Revises: a3f7c1e2b9d4
+Revises: b7d4e1f2a3c5
 Create Date: 2026-11-30 08:30:00.000000
 
 """
@@ -13,7 +13,7 @@ import sqlalchemy as sa
 
 # revision identifiers, used by Alembic.
 revision: str = 'b8e2f1a3c5d7'
-down_revision: Union[str, Sequence[str], None] = 'a3f7c1e2b9d4'
+down_revision: Union[str, Sequence[str], None] = 'b7d4e1f2a3c5'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
