@@ -139,7 +139,7 @@ def list_lots(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    query = db.query(Lot).filter(Lot.user_id == user.id)
+    query = db.query(Lot).filter(Lot.user_id == user.id).order_by(Lot.created_at, Lot.id)
     if limit is not None:
         query = query.limit(limit)
     if offset:
@@ -178,12 +178,16 @@ def get_inventory(
     user: User = Depends(get_current_user),
 ):
     # Only medications with at least one lot owned by the authenticated user.
-    # The correlated EXISTS keeps the filter in SQL and preserves the previous
-    # medication ordering when no pagination is requested.
-    medication_ids_query = db.query(Medication.id).filter(
-        db.query(Lot.id)
-        .filter(Lot.medication_id == Medication.id, Lot.user_id == user.id)
-        .exists()
+    # The correlated EXISTS keeps the filter in SQL; ordering by Medication.id
+    # makes pagination deterministic and matches the reassembly order below.
+    medication_ids_query = (
+        db.query(Medication.id)
+        .filter(
+            db.query(Lot.id)
+            .filter(Lot.medication_id == Medication.id, Lot.user_id == user.id)
+            .exists()
+        )
+        .order_by(Medication.id)
     )
     if limit is not None:
         medication_ids_query = medication_ids_query.limit(limit)

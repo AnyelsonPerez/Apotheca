@@ -5,6 +5,8 @@ CIMA HTTP calls are mocked via patch_cima fixture — no real network calls.
 import logging
 from datetime import date, timedelta
 
+import pytest
+
 from apotheca_api.models import ActiveIngredient, Lot, Medication, Presentation, User
 from apotheca_api.security import create_access_token, hash_password
 
@@ -296,6 +298,44 @@ class TestInventory:
     def test_get_inventory_pagination_validation(self, seeded_client, auth_headers):
         assert seeded_client.get("/api/inventory?limit=0", headers=auth_headers).status_code == 422
         assert seeded_client.get("/api/inventory?offset=-1", headers=auth_headers).status_code == 422
+
+
+class TestPaginationDeterminism:
+    @pytest.mark.parametrize("endpoint", ["/api/inventory/lots", "/api/inventory"])
+    def test_pages_are_disjoint_complete_and_stable(
+        self, seeded_client, db_session, patch_cima, auth_headers, endpoint
+    ):
+        first_med = _create_medication(seeded_client, patch_cima, auth_headers)
+        if endpoint == "/api/inventory":
+            medication_ids = [first_med] + [
+                _create_extra_medication(db_session, code=code) for code in ("54321", "54322", "54323")
+            ]
+        else:
+            medication_ids = [first_med] * 4
+        for med_id in medication_ids:
+            seeded_client.post(
+                "/api/inventory/lots",
+                json={"medication_id": med_id, "quantity": 1},
+                headers=auth_headers,
+            )
+
+        def ids(query_string):
+            res = seeded_client.get(f"{endpoint}?{query_string}", headers=auth_headers)
+            assert res.status_code == 200
+            return [item["id"] for item in res.json()]
+
+        all_ids = ids("")
+        assert len(all_ids) == 4
+        page_one = ids("limit=2")
+        page_two = ids("limit=2&offset=2")
+        assert len(page_one) == 2 and len(page_two) == 2
+        assert not set(page_one) & set(page_two)
+        assert set(page_one) | set(page_two) == set(all_ids)
+        assert page_one == all_ids[:2]
+        assert page_two == all_ids[2:]
+        assert ids("") == all_ids
+        assert ids("limit=2") == page_one
+        assert ids("limit=2&offset=2") == page_two
 
 
 class TestUnauthenticatedAccess:
