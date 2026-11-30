@@ -230,7 +230,7 @@ export function BarcodeScannerModal({ opened, onClose, onScan }: BarcodeScannerM
           }
         })
     },
-    [acceptCode],
+    [acceptCode, transitionPhase],
   )
 
   /** Native BarcodeDetector loop driven by requestVideoFrameCallback. */
@@ -311,7 +311,7 @@ export function BarcodeScannerModal({ opened, onClose, onScan }: BarcodeScannerM
       transitionPhase('scanning')
       startDecoding(video)
     },
-    [startDecoding],
+    [startDecoding, transitionPhase],
   )
 
   /** Acquire a fresh camera run. The runId token makes overlapping calls
