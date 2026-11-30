@@ -1,3 +1,5 @@
+from typing import Annotated
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
@@ -10,12 +12,12 @@ router = APIRouter(prefix="/settings", tags=["settings"], dependencies=[Depends(
 
 
 @router.get("", response_model=list[SettingsResponse])
-def list_settings(db: Session = Depends(get_db)):
+def list_settings(db: Annotated[Session, Depends(get_db)]):
     return db.query(SettingsModel).all()
 
 
 @router.put("/{key}", response_model=SettingsResponse)
-def update_setting(key: str, payload: SettingsUpdate, db: Session = Depends(get_db)):
+def update_setting(key: str, payload: SettingsUpdate, db: Annotated[Session, Depends(get_db)]):
     setting = db.query(SettingsModel).filter(SettingsModel.key == key).first()
     if not setting:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Setting '{key}' not found")

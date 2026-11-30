@@ -27,6 +27,8 @@ from apotheca_api.security import (
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
+_INVALID_REFRESH_MSG = "Invalid or expired refresh token"
+
 
 def _log_action(db: Session, user_id: str | None, action: str, entity: str, entity_id: str | None = None, details: str | None = None) -> None:
     db.add(AuditLog(user_id=user_id, action=action, entity=entity, entity_id=entity_id, details=details))
@@ -90,7 +92,7 @@ def refresh_token(payload: RefreshRequest, db: Session = Depends(get_db)):
     try:
         token_data = decode_token(payload.refresh_token)
     except Exception:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired refresh token")
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=_INVALID_REFRESH_MSG)
 
     if token_data.get("type") != "refresh":
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token type")
@@ -131,16 +133,16 @@ def refresh_token(payload: RefreshRequest, db: Session = Depends(get_db)):
                 RefreshToken.revoked_at.is_(None),
             ).update({RefreshToken.revoked_at: now}, synchronize_session=False)
             db.commit()
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired refresh token")
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=_INVALID_REFRESH_MSG)
 
     stored = db.query(RefreshToken).filter(RefreshToken.token_hash == token_hash_value).first()
     if stored is None:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired refresh token")
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=_INVALID_REFRESH_MSG)
     expires_at = stored.expires_at
     if expires_at.tzinfo is None:
         expires_at = expires_at.replace(tzinfo=timezone.utc)
     if expires_at <= now:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired refresh token")
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=_INVALID_REFRESH_MSG)
 
     access = create_access_token(user.id, extra={"email": user.email, "admin": user.is_admin})
     new_refresh = _issue_refresh_token(db, user)

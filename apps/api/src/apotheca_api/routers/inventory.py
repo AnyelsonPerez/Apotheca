@@ -21,6 +21,8 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/inventory", tags=["inventory"], dependencies=[Depends(get_current_user)])
 
+_MED_NOT_FOUND_MSG = "Medicamento no encontrado"
+
 
 def _get_or_create_active_ingredient(db: Session, name: str) -> ActiveIngredient:
     obj = db.query(ActiveIngredient).filter(ActiveIngredient.name == name).first()
@@ -54,7 +56,7 @@ async def add_medication_from_cima(
     client = get_cima_client()
     try:
         cima_data = await client.get_medication(payload.nregistro)
-    except Exception as exc:
+    except Exception:
         logger.warning("CIMA request failed", exc_info=True)
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Error CIMA")
 
@@ -94,7 +96,7 @@ def list_medications(db: Session = Depends(get_db)):
 def get_medication(medication_id: str, db: Session = Depends(get_db)):
     med = db.query(Medication).filter(Medication.id == medication_id).first()
     if not med:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Medicamento no encontrado")
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=_MED_NOT_FOUND_MSG)
     return med
 
 
@@ -102,7 +104,7 @@ def get_medication(medication_id: str, db: Session = Depends(get_db)):
 def delete_medication(medication_id: str, db: Session = Depends(get_db)):
     med = db.query(Medication).filter(Medication.id == medication_id).first()
     if not med:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Medicamento no encontrado")
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=_MED_NOT_FOUND_MSG)
     db.delete(med)
     db.commit()
 
@@ -115,7 +117,7 @@ def create_lot(
 ):
     med = db.query(Medication).filter(Medication.id == payload.medication_id).first()
     if not med:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Medicamento no encontrado")
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=_MED_NOT_FOUND_MSG)
 
     lot = Lot(
         medication_id=payload.medication_id,

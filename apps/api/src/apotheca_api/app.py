@@ -1,4 +1,5 @@
 from contextlib import asynccontextmanager
+from typing import Annotated
 
 from fastapi import FastAPI, Depends
 from fastapi.middleware.cors import CORSMiddleware
@@ -54,7 +55,7 @@ app.include_router(alerts.router, prefix="/api")
 
 
 @app.get("/api/health")
-async def health(db: Session = Depends(get_db)):
+async def health(db: Annotated[Session, Depends(get_db)]):
     try:
         db.execute(text("SELECT 1"))
         return {"status": "ok", "database": "connected"}
