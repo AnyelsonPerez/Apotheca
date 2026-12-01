@@ -111,6 +111,10 @@ jobs:
     name: E2E (Playwright)
     runs-on: ubuntu-latest
     needs: [api, web]
+    env:
+      # docker-compose.yml interpolates APOTHECA_JWT_SECRET before merging
+      # the test override (which sets its own value), so it must exist here.
+      APOTHECA_JWT_SECRET: ci-interpolation-placeholder
     steps:
       - uses: actions/checkout@v7
 
