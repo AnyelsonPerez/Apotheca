@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from apotheca_api.app import app
+from apotheca_api.config import settings
 from apotheca_api.database import Base, get_db
 from apotheca_api.models import Settings, User
 from apotheca_api.seed import DEFAULT_SETTINGS, seed_settings
@@ -18,6 +19,17 @@ from apotheca_api.security import create_access_token, hash_password
 @asynccontextmanager
 async def _noop_lifespan(app):
     yield
+
+
+@pytest.fixture(autouse=True)
+def _disable_auto_migrate(monkeypatch):
+    """Prevent Alembic migrations from running during tests.
+
+    Migrations reconfigure logging globally, which interferes with caplog
+    assertions in later tests. Tests use in-memory SQLite with create_all(),
+    so migrations are never needed.
+    """
+    monkeypatch.setattr(settings, "auto_migrate", False)
 
 
 @pytest.fixture

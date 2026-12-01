@@ -7,14 +7,35 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from apotheca_api.cima import get_cima_client
-from apotheca_api.config import validate_production_settings
+from apotheca_api.config import settings, validate_production_settings
 from apotheca_api.database import get_db
-from apotheca_api.routers import alerts, auth, cima, inventory, settings
+from apotheca_api.routers import alerts, auth, cima, inventory, settings as settings_router
+
+
+def run_migrations() -> None:
+    """Run Alembic migrations to the latest revision.
+
+    Uses Alembic's Python API so it works inside the running process without
+    shelling out. In production (Docker/Proxmox) migrations are run before
+    starting uvicorn, so this is a no-op when the DB is already up to date.
+    """
+    from pathlib import Path
+
+    from alembic import command
+    from alembic.config import Config
+
+    api_root = Path(__file__).resolve().parent.parent.parent
+    cfg = Config(str(api_root / "alembic.ini"))
+    cfg.set_main_option("script_location", str(api_root / "alembic"))
+    cfg.set_main_option("sqlalchemy.url", settings.database_url)
+    command.upgrade(cfg, "head")
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     validate_production_settings()
+    if settings.auto_migrate:
+        run_migrations()
     from apotheca_api.seed import seed_settings
     db = next(get_db())
     try:
@@ -54,7 +75,7 @@ app.add_middleware(
 app.include_router(auth.router, prefix="/api")
 app.include_router(cima.router, prefix="/api")
 app.include_router(inventory.router, prefix="/api")
-app.include_router(settings.router, prefix="/api")
+app.include_router(settings_router.router, prefix="/api")
 app.include_router(alerts.router, prefix="/api")
 
 
