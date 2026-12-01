@@ -35,14 +35,17 @@ app = FastAPI(
     redoc_url="/api/redoc",
 )
 
+# In production the web frontend and API are served from the same origin
+# behind nginx, so CORS does not apply. These origins are only needed for
+# the local Vite dev server, which runs on a different port from uvicorn.
+_DEV_ORIGINS = [
+    "http://localhost:5173",  # NOSONAR: S5332 — Vite dev server (HTTP only in dev)
+    "http://127.0.0.1:5173",  # NOSONAR: S5332 — Vite dev server (HTTP only in dev)
+]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        # NOSONAR: S5332 — HTTP dev origins for local Vite dev server
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-        "https://apotheca.anyelson.mywire.org",
-    ],
+    allow_origins=_DEV_ORIGINS,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
