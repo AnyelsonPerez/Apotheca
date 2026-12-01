@@ -48,12 +48,9 @@ class TestValidateProductionSettings:
         monkeypatch.setattr(app_module, "validate_production_settings", fail_validation)
         monkeypatch.setattr("apotheca_api.seed.seed_settings", spy_seed)
 
-        async def run():
-            async with app_module.lifespan(app_module.app):
-                pass
-
+        coro = app_module.lifespan(app_module.app)
         with pytest.raises(RuntimeError, match="unsafe production settings"):
-            asyncio.run(run())
+            asyncio.run(coro.__aenter__())
 
         assert not seed_called, "seed_settings ran before validation"
 

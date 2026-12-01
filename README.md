@@ -86,6 +86,13 @@ uv sync
 uv run uvicorn apotheca_api.app:app --reload --host 0.0.0.0 --port 8000
 ```
 
+Database migrations run automatically on startup (controlled by `auto_migrate=True` in the settings). To run them manually instead:
+
+```bash
+cd apps/api
+uv run alembic upgrade head
+```
+
 ### Web
 ```bash
 pnpm install

@@ -19,6 +19,12 @@ class Settings(BaseSettings):
 
     database_path: Path = Path("data/apotheca.db")
 
+    # When True, the API runs Alembic migrations automatically on startup.
+    # This mirrors what Docker/Proxmox do before launching uvicorn, so a
+    # developer who pulls new code never has to remember `alembic upgrade head`
+    # by hand. Disable in production where migrations are run explicitly.
+    auto_migrate: bool = True
+
     jwt_secret: str = DEV_JWT_SECRET
     jwt_algorithm: str = "HS256"
     jwt_access_expires_minutes: int = 15

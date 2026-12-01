@@ -7,14 +7,35 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from apotheca_api.cima import get_cima_client
-from apotheca_api.config import validate_production_settings
+from apotheca_api.config import settings, validate_production_settings
 from apotheca_api.database import get_db
-from apotheca_api.routers import alerts, auth, cima, inventory, settings
+from apotheca_api.routers import alerts, auth, cima, inventory, settings as settings_router
+
+
+def run_migrations() -> None:
+    """Run Alembic migrations to the latest revision.
+
+    Uses Alembic's Python API so it works inside the running process without
+    shelling out. In production (Docker/Proxmox) migrations are run before
+    starting uvicorn, so this is a no-op when the DB is already up to date.
+    """
+    from pathlib import Path
+
+    from alembic import command
+    from alembic.config import Config
+
+    api_root = Path(__file__).resolve().parent.parent.parent
+    cfg = Config(str(api_root / "alembic.ini"))
+    cfg.set_main_option("script_location", str(api_root / "alembic"))
+    cfg.set_main_option("sqlalchemy.url", settings.database_url)
+    command.upgrade(cfg, "head")
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     validate_production_settings()
+    if settings.auto_migrate:
+        run_migrations()
     from apotheca_api.seed import seed_settings
     db = next(get_db())
     try:
@@ -35,14 +56,17 @@ app = FastAPI(
     redoc_url="/api/redoc",
 )
 
+# In production the web frontend and API are served from the same origin
+# behind nginx, so CORS does not apply. These origins are only needed for
+# the local Vite dev server, which runs on a different port from uvicorn.
+_DEV_ORIGINS = [
+    "http://localhost:5173",  # NOSONAR: S5332 — Vite dev server (HTTP only in dev)
+    "http://127.0.0.1:5173",  # NOSONAR: S5332 — Vite dev server (HTTP only in dev)
+]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        # NOSONAR: S5332 — HTTP dev origins for local Vite dev server
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-        "https://apotheca.anyelson.mywire.org",
-    ],
+    allow_origins=_DEV_ORIGINS,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -51,7 +75,7 @@ app.add_middleware(
 app.include_router(auth.router, prefix="/api")
 app.include_router(cima.router, prefix="/api")
 app.include_router(inventory.router, prefix="/api")
-app.include_router(settings.router, prefix="/api")
+app.include_router(settings_router.router, prefix="/api")
 app.include_router(alerts.router, prefix="/api")
 
 
