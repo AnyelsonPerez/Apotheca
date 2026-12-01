@@ -34,8 +34,26 @@ if [ "$(command -v apotheca-update 2>/dev/null)" != "$INSTALL_DIR/update.sh" ]; 
   ln -sf "$INSTALL_DIR/update.sh" /usr/local/bin/update 2>/dev/null || true
 fi
 
+# -- Ensure the JWT secret environment file exists --
+# The API refuses to boot without APOTHECA_JWT_SECRET (see
+# validate_production_settings in apps/api). Created once and never
+# regenerated, so existing refresh tokens stay valid across updates.
+ensure_jwt_secret() {
+  if [ ! -s /etc/apotheca/apotheca.env ]; then
+    msg_info "Generating JWT secret (/etc/apotheca/apotheca.env)"
+    mkdir -p /etc/apotheca
+    umask 077
+    printf 'APOTHECA_JWT_SECRET=%s\n' "$(head -c 48 /dev/urandom | base64)" > /etc/apotheca/apotheca.env
+    umask 022
+    msg_ok "JWT secret generated (never regenerated)"
+  fi
+}
+
 # -- Self-repair: sync nginx config, systemd service, and auto-login --
 self_repair() {
+  # JWT secret — must exist before the service is (re)started
+  ensure_jwt_secret
+
   # nginx config — always sync so config changes in the repo are applied
   msg_info "Syncing nginx config"
   cp "$INSTALL_DIR/infrastructure/proxmox/nginx-apotheca.conf" /etc/nginx/sites-available/apotheca
@@ -131,17 +149,29 @@ msg_ok "API restarted"
 
 # -- 7. Health check (through nginx on port 49200) --
 msg_info "Health check (port 49200/api/health)"
+HEALTHY=0
 for i in $(seq 1 15); do
   if curl -sf http://localhost:49200/api/health >/dev/null 2>&1; then
-    msg_ok "API is healthy and reachable through nginx on port 49200!"
-    echo ""
-    echo -e " ${GN}Apotheca updated successfully!${CL}"
-    exit 0
+    HEALTHY=1
+    break
   fi
   printf "."
   sleep 2
 done
-
 echo ""
-# Diagnostic: show what's listening
-msg_error "Health check failed. Listening ports:\n$(ss -tlnp 2>/dev/null || true)\nCheck logs: journalctl -u apotheca-api -n 50 && nginx -t"
+
+if [ "$HEALTHY" -eq 1 ]; then
+  msg_ok "API is healthy and reachable through nginx on port 49200!"
+  echo ""
+  echo -e " ${GN}Apotheca updated successfully!${CL}"
+  exit 0
+fi
+
+# Failed — show diagnostics instead of pretending the update worked
+echo ""
+msg_error "Health check failed. Diagnostics:
+$(systemctl is-active apotheca-api 2>/dev/null || echo unknown) apotheca-api
+$(ss -tlnp 2>/dev/null | grep -E ':8000|:49200' || echo 'ports 8000/49200 not listening')
+Last journal lines:
+$(journalctl -u apotheca-api -n 15 --no-pager 2>/dev/null)
+If the journal shows a JWT secret error, check /etc/apotheca/apotheca.env exists and is non-empty."
