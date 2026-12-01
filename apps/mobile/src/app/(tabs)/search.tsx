@@ -18,6 +18,16 @@ interface MergedResult extends CimaSearchResult {
   source: 'inventory' | 'cima';
 }
 
+function SourceChip({ alreadyAdded, source }: { alreadyAdded: boolean; source: MergedResult['source'] }) {
+  if (alreadyAdded) {
+    return <Chip mode="outlined" style={[styles.chip, styles.addedChip]} textStyle={styles.addedChipText}>En inventario</Chip>;
+  }
+  if (source === 'inventory') {
+    return <Chip mode="outlined" style={[styles.chip, styles.sourceChip]} textStyle={styles.sourceChipText}>Inventario</Chip>;
+  }
+  return <Chip mode="outlined" style={[styles.chip, styles.cimaChip]} textStyle={styles.cimaChipText}>CIMA</Chip>;
+}
+
 export default function SearchScreen() {
   const [query, setQuery] = useState('');
   const [searchType, setSearchType] = useState<'name' | 'active'>('name');
@@ -166,15 +176,7 @@ export default function SearchScreen() {
                     {(item.receta || (item.cpresc && item.cpresc !== 'Sin Receta')) && (
                       <Chip mode="outlined" style={[styles.chip, styles.prescChip]}>{item.receta ? 'Con receta' : item.cpresc}</Chip>
                     )}
-                    {(() => {
-                      if (alreadyAdded) {
-                        return <Chip mode="outlined" style={[styles.chip, styles.addedChip]} textStyle={styles.addedChipText}>En inventario</Chip>;
-                      }
-                      if (item.source === 'inventory') {
-                        return <Chip mode="outlined" style={[styles.chip, styles.sourceChip]} textStyle={styles.sourceChipText}>Inventario</Chip>;
-                      }
-                      return <Chip mode="outlined" style={[styles.chip, styles.cimaChip]} textStyle={styles.cimaChipText}>CIMA</Chip>;
-                    })()}
+                    <SourceChip alreadyAdded={alreadyAdded} source={item.source} />
                   </View>
                 </Card.Content>
                 <Card.Actions>
