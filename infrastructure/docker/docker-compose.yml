@@ -9,6 +9,9 @@ services:
       - apotheca-data:/app/data
     environment:
       - APOTHECA_DATABASE_PATH=/app/data/apotheca.db
+      # Required: the API refuses to boot with the dev JWT secret.
+      # Generate one with:  openssl rand -base64 48
+      - APOTHECA_JWT_SECRET=${APOTHECA_JWT_SECRET:?Set APOTHECA_JWT_SECRET in the environment or a .env file, e.g. openssl rand -base64 48}
     restart: unless-stopped
 
   web:
