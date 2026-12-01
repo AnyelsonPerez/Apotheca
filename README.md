@@ -19,7 +19,7 @@ Apotheca is a self-hosted pharmacy management system for home use.
 ```bash
 git clone https://github.com/AnyelsonPerez/Apotheca.git
 cd Apotheca/infrastructure/docker
-docker compose up -d --build
+APOTHECA_JWT_SECRET="$(openssl rand -base64 48)" docker compose up -d --build
 ```
 
 | Service | Port | URL |
@@ -46,6 +46,8 @@ pct enter <CT_ID>
 # inside the container:
 apotheca-update
 ```
+
+The API's JWT secret is generated automatically at `/etc/apotheca/apotheca.env` (mode 0600, never regenerated, so sessions survive updates).
 
 ## Stack
 
