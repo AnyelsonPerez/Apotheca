@@ -206,7 +206,11 @@ msg_info "Configuring nginx"
 pct exec "$CT_ID" -- bash -c "cp ${INSTALL_DIR}/infrastructure/proxmox/nginx-apotheca.conf /etc/nginx/sites-available/apotheca && ln -sf /etc/nginx/sites-available/apotheca /etc/nginx/sites-enabled/apotheca && rm -f /etc/nginx/sites-enabled/default && nginx -t 2>&1 && systemctl restart nginx" || msg_error "nginx config validation failed. Check: pct exec ${CT_ID} -- nginx -t"
 msg_ok "nginx configured (listening on port 49200)"
 
-# -- 10. Create systemd service (copy from repo, verify it started) --
+# -- 10. Create JWT secret + systemd service (copy from repo, verify it started) --
+msg_info "Creating JWT secret (/etc/apotheca/apotheca.env)"
+pct exec "$CT_ID" -- bash -c 'mkdir -p /etc/apotheca; umask 077; [ -s /etc/apotheca/apotheca.env ] || printf "APOTHECA_JWT_SECRET=%s\n" "$(head -c 48 /dev/urandom | base64)" > /etc/apotheca/apotheca.env; chmod 600 /etc/apotheca/apotheca.env'
+msg_ok "JWT secret created (0600, never regenerated)"
+
 msg_info "Creating systemd service"
 pct exec "$CT_ID" -- bash -c "cp ${INSTALL_DIR}/infrastructure/proxmox/apotheca-api.service /etc/systemd/system/apotheca-api.service && systemctl daemon-reload && systemctl enable -q apotheca-api && systemctl start apotheca-api"
 sleep 2
@@ -219,15 +223,23 @@ msg_ok "API service created and running (uvicorn on 127.0.0.1:8000, proxied via 
 
 # -- 11. Health check (through nginx on port 49200, the way clients access it) --
 msg_info "Waiting for API health check (port 49200/api/health)"
+HEALTHY=0
 for i in $(seq 1 30); do
   if pct exec "$CT_ID" -- bash -c "curl -sf http://localhost:49200/api/health" 2>/dev/null; then
-    echo ""
-    msg_ok "API is healthy and reachable through nginx on port 49200!"
+    HEALTHY=1
     break
   fi
   printf "."
   sleep 2
 done
+echo ""
+
+if [ "$HEALTHY" -ne 1 ]; then
+  echo ""
+  pct exec "$CT_ID" -- bash -c "journalctl -u apotheca-api -n 20 --no-pager" 2>/dev/null || true
+  msg_error "API health check failed. Check: pct exec ${CT_ID} -- journalctl -u apotheca-api -n 50"
+fi
+msg_ok "API is healthy and reachable through nginx on port 49200!"
 
 # Verify nginx is actually listening on 49200
 if ! pct exec "$CT_ID" -- bash -c "ss -tlnp | grep -q ':49200'" 2>/dev/null; then

@@ -7,7 +7,12 @@ Type=simple
 WorkingDirectory=/opt/apotheca/apps/api
 Environment=APOTHECA_DATABASE_PATH=/var/lib/apotheca/apotheca.db
 Environment=PATH=/root/.local/bin:/usr/local/bin:/usr/bin:/bin
-ExecStart=/root/.local/bin/uv run uvicorn apotheca_api.app:app --host 127.0.0.1 --port 8000
+# Secrets (APOTHECA_JWT_SECRET) live in /etc/apotheca/apotheca.env (0600).
+# The leading '-' keeps a missing file non-fatal on first start, because
+# ExecStart bootstraps it once below (never regenerated, so refresh tokens
+# survive updates and restarts) and sources it for uvicorn.
+EnvironmentFile=-/etc/apotheca/apotheca.env
+ExecStart=/bin/sh -c 'if [ ! -s /etc/apotheca/apotheca.env ]; then mkdir -p /etc/apotheca; umask 077; printf "APOTHECA_JWT_SECRET=%%s\n" "$$(head -c 48 /dev/urandom | base64)" > /etc/apotheca/apotheca.env; chmod 600 /etc/apotheca/apotheca.env; fi; set -a; . /etc/apotheca/apotheca.env; set +a; exec /root/.local/bin/uv run uvicorn apotheca_api.app:app --host 127.0.0.1 --port 8000'
 Restart=always
 RestartSec=5
 
